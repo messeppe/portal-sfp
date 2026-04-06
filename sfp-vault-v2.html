@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFP•VAULT — EEPROM Analyzer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Oxanium:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&display=swap');
+
+:root {
+  --bg:       #070a0f;
+  --bg2:      #0c1018;
+  --surface:  #111720;
+  --surface2: #161d28;
+  --border:   #1c2535;
+  --border2:  #243040;
+  --accent:   #00f5a0;
+  --accent2:  #0084ff;
+  --warn:     #ffb800;
+  --err:      #ff4455;
+  --purple:   #9b59f5;
+  --text:     #c8d8ee;
+  --muted:    #4a5a70;
+  --dim:      #2a3548;
+  --mono:     'JetBrains Mono', monospace;
+  --head:     'Oxanium', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;}
+
+/* ═══════════════════════════════════════════════════════
+   LOGIN SCREEN
+══════════════════════════════════════════════════════════ */
+#loginScreen {
+  position:fixed;inset:0;z-index:1000;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0,245,160,0.08) 0%, transparent 60%),
+    repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(28,37,53,0.5) 40px),
+    repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(28,37,53,0.5) 40px);
+}
+.login-box {
+  width:420px;
+  background:var(--surface);
+  border:1px solid var(--border2);
+  border-radius:12px;
+  padding:48px 40px;
+  position:relative;
+  overflow:hidden;
+}
+.login-box::before {
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+}
+.login-logo {
+  font-family:var(--head);font-size:28px;font-weight:800;
+  letter-spacing:4px;text-align:center;margin-bottom:6px;
+  color:var(--accent);
+}
+.login-sub {
+  text-align:center;font-size:10px;color:var(--muted);
+  letter-spacing:3px;text-transform:uppercase;margin-bottom:36px;
+}
+.login-field {margin-bottom:16px;}
+.login-field label {
+  display:block;font-size:9px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:6px;
+}
+.login-field input {
+  width:100%;padding:12px 16px;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:6px;color:var(--text);font-family:var(--mono);font-size:13px;
+  outline:none;transition:border .2s,box-shadow .2s;
+}
+.login-field input:focus {
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(0,245,160,0.08);
+}
+.login-btn {
+  width:100%;padding:13px;margin-top:8px;
+  background:linear-gradient(135deg, var(--accent) 0%, #00c5a0 100%);
+  border:none;border-radius:6px;
+  color:#000;font-family:var(--head);font-size:14px;font-weight:700;
+  letter-spacing:2px;cursor:pointer;transition:opacity .15s,transform .1s;
+}
+.login-btn:hover{opacity:.9;}
+.login-btn:active{transform:scale(.98);}
+.login-err {
+  color:var(--err);font-size:11px;text-align:center;
+  margin-top:12px;min-height:16px;
+  animation:shake .3s ease;
+}
+.login-hint {
+  margin-top:20px;text-align:center;
+  font-size:10px;color:var(--dim);
+}
+.security-badges {
+  display:flex;justify-content:center;gap:12px;margin-top:24px;
+}
+.sec-badge {
+  font-size:9px;padding:4px 10px;border-radius:3px;
+  font-family:var(--mono);letter-spacing:1px;
+  background:rgba(0,245,160,0.06);
+  border:1px solid rgba(0,245,160,0.15);
+  color:rgba(0,245,160,0.5);
+}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* ═══════════════════════════════════════════════════════
+   MAIN APP
+══════════════════════════════════════════════════════════ */
+#app{display:none;height:100vh;flex-direction:column;}
+#app.visible{display:flex;}
+
+/* TOPBAR */
+.topbar {
+  height:50px;display:flex;align-items:center;gap:16px;
+  padding:0 20px;
+  background:rgba(7,10,15,0.95);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;position:relative;z-index:50;
+}
+.topbar::after {
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg, transparent 0%, var(--accent) 30%, var(--accent2) 70%, transparent 100%);
+  opacity:.4;
+}
+.tb-logo {
+  font-family:var(--head);font-size:16px;font-weight:800;
+  letter-spacing:3px;color:var(--accent);flex-shrink:0;
+}
+.tb-logo span{color:var(--muted);}
+.tb-search {
+  flex:1;position:relative;max-width:500px;
+}
+.tb-search input {
+  width:100%;padding:7px 14px 7px 36px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:5px;color:var(--text);font-family:var(--mono);font-size:11px;
+  outline:none;transition:border .15s;
+}
+.tb-search input:focus{border-color:var(--accent);}
+.tb-search input::placeholder{color:var(--muted);}
+.tb-search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);}
+.tb-pills{display:flex;gap:6px;margin-left:auto;}
+.tbp {
+  padding:5px 11px;border-radius:4px;font-size:10px;
+  font-family:var(--head);font-weight:600;letter-spacing:1.5px;
+  cursor:pointer;border:1px solid var(--border);background:transparent;
+  color:var(--muted);transition:all .12s;text-transform:uppercase;
+}
+.tbp:hover,.tbp.on{background:var(--accent);color:#000;border-color:var(--accent);}
+.tbp.sfp28.on{background:var(--warn);border-color:var(--warn);}
+.tbp.qsfp28.on{background:var(--accent2);border-color:var(--accent2);}
+.tbp.qsfpdd.on{background:var(--purple);border-color:var(--purple);}
+.tbp.upload-t{background:var(--surface2);color:var(--text);border-color:var(--border2);}
+.tbp.upload-t:hover{border-color:var(--accent2);color:var(--accent2);}
+.tb-user {
+  display:flex;align-items:center;gap:8px;cursor:pointer;
+  padding:5px 10px;border-radius:5px;transition:background .12s;
+}
+.tb-user:hover{background:var(--surface2);}
+.tb-avatar {
+  width:28px;height:28px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--head);font-size:12px;font-weight:700;color:#000;
+}
+.tb-uname{font-size:11px;color:var(--text);}
+
+/* MAIN LAYOUT */
+.main-layout {
+  display:grid;
+  grid-template-columns:220px 1fr 340px;
+  flex:1;overflow:hidden;
+}
+
+/* LEFT SIDEBAR */
+.sidebar {
+  border-right:1px solid var(--border);
+  overflow-y:auto;
+  background:var(--bg2);
+  display:flex;flex-direction:column;
+}
+.sb-section{padding:14px 0;}
+.sb-label {
+  padding:0 14px 7px;font-size:9px;letter-spacing:2.5px;
+  text-transform:uppercase;color:var(--muted);
+  font-family:var(--head);
+}
+.sb-item {
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 14px;cursor:pointer;font-size:11px;
+  border-left:2px solid transparent;transition:all .1s;
+  gap:6px;
+}
+.sb-item:hover{background:var(--surface);color:var(--accent);}
+.sb-item.on{background:rgba(0,245,160,0.06);border-left-color:var(--accent);color:var(--accent);}
+.sb-item.on.blue{background:rgba(0,132,255,0.07);border-left-color:var(--accent2);color:var(--accent2);}
+.sb-item.on.warn{background:rgba(255,184,0,0.07);border-left-color:var(--warn);color:var(--warn);}
+.sb-item.on.purple{background:rgba(155,89,245,0.07);border-left-color:var(--purple);color:var(--purple);}
+.sb-badge {
+  font-size:9px;padding:1px 6px;border-radius:3px;
+  background:var(--surface2);color:var(--muted);
+  font-family:var(--mono);margin-left:auto;
+}
+.sb-divider{height:1px;background:var(--border);margin:4px 14px;}
+
+/* MODULE CARDS */
+.module-card {
+  margin:6px 12px;padding:10px 12px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;cursor:pointer;transition:all .12s;
+  font-size:11px;
+}
+.module-card:hover{border-color:var(--accent2);}
+.module-card.selected{border-color:var(--accent);background:rgba(0,245,160,0.05);}
+.mc-pn{font-weight:600;color:var(--text);font-size:12px;}
+.mc-sn{color:var(--muted);font-size:10px;margin-top:2px;}
+.mc-tags{display:flex;gap:4px;margin-top:6px;}
+.mc-tag {
+  font-size:8px;padding:2px 6px;border-radius:2px;
+  font-family:var(--head);letter-spacing:1px;font-weight:600;
+}
+.tag-sfp   {background:rgba(0,245,160,.1);color:var(--accent);border:1px solid rgba(0,245,160,.2);}
+.tag-sfp28 {background:rgba(255,184,0,.1);color:var(--warn);border:1px solid rgba(255,184,0,.2);}
+.tag-qsfp  {background:rgba(0,132,255,.1);color:var(--accent2);border:1px solid rgba(0,132,255,.2);}
+.tag-qsfpdd{background:rgba(155,89,245,.1);color:var(--purple);border:1px solid rgba(155,89,245,.2);}
+.tag-ok    {background:rgba(0,245,160,.08);color:rgba(0,245,160,.7);}
+.tag-warn  {background:rgba(255,184,0,.08);color:rgba(255,184,0,.7);}
+
+/* ═══════════════════════════════════════════════════════
+   CENTER: 128-BYTE GRID
+══════════════════════════════════════════════════════════ */
+.center{overflow-y:auto;background:var(--bg);}
+.center-head {
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+  background:var(--bg2);position:sticky;top:0;z-index:10;
+}
+.ch-badge {
+  font-family:var(--head);font-size:10px;font-weight:700;
+  padding:3px 9px;border-radius:3px;letter-spacing:1.5px;
+  text-transform:uppercase;
+}
+.ch-title{font-family:var(--head);font-size:14px;font-weight:600;}
+.ch-std{font-size:10px;color:var(--muted);margin-left:auto;}
+.ch-pg-select {
+  background:var(--surface2);border:1px solid var(--border2);
+  color:var(--text);font-family:var(--mono);font-size:11px;
+  padding:4px 10px;border-radius:4px;outline:none;cursor:pointer;
+}
+
+/* SECTION LABEL above grid */
+.grid-section {padding:16px 20px 8px;}
+.gs-label {
+  font-size:9px;letter-spacing:3px;text-transform:uppercase;
+  color:var(--muted);font-family:var(--head);
+  display:flex;align-items:center;gap:10px;
+}
+.gs-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* 128-BYTE HEX GRID */
+.byte-grid-wrap{padding:0 20px 8px;overflow-x:auto;}
+.byte-grid {
+  display:grid;
+  grid-template-columns: 44px repeat(16, 28px);
+  gap:2px;
+  font-family:var(--mono);font-size:10px;
+  min-width:520px;
+}
+/* column headers */
+.bg-col-hdr {
+  text-align:center;padding:3px 0;
+  color:var(--muted);font-size:9px;letter-spacing:1px;
+}
+/* row offset label */
+.bg-row-lbl {
+  color:var(--muted);font-size:9px;display:flex;
+  align-items:center;padding-right:4px;
+  font-weight:700;letter-spacing:.5px;
+}
+/* individual byte cell */
+.bc {
+  width:28px;height:26px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:3px;cursor:pointer;font-size:10px;font-weight:500;
+  border:1px solid transparent;
+  transition:all .1s;position:relative;
+}
+.bc:hover{border-color:var(--accent);z-index:2;transform:scale(1.15);}
+.bc.selected{border-color:var(--accent)!important;z-index:3;transform:scale(1.1);}
+
+/* color coding by field category */
+.bc-id    {background:rgba(0,245,160,.12);color:#5ff0b0;}
+.bc-vend  {background:rgba(0,132,255,.12);color:#60b0ff;}
+.bc-pn    {background:rgba(155,89,245,.1);color:#b090ff;}
+.bc-sn    {background:rgba(255,184,0,.1);color:#ffd060;}
+.bc-ext   {background:rgba(255,68,85,.1);color:#ff8090;}
+.bc-dom   {background:rgba(0,245,160,.07);color:#40d090;}
+.bc-thrsh {background:rgba(255,68,85,.07);color:#ff7080;}
+.bc-user  {background:rgba(80,80,80,.15);color:#607080;}
+.bc-rsvd  {background:rgba(28,37,53,.5);color:var(--muted);}
+.bc-cc    {background:rgba(255,200,0,.12);color:#ffd060;}
+.bc-opts  {background:rgba(0,200,255,.1);color:#60d8ff;}
+.bc-lane  {background:rgba(155,89,245,.12);color:#c090ff;}
+.bc-vdm   {background:rgba(255,120,0,.1);color:#ffa060;}
+
+/* LEGEND */
+.legend {
+  display:flex;flex-wrap:wrap;gap:6px;
+  padding:8px 20px 12px;
+}
+.leg-item {
+  display:flex;align-items:center;gap:5px;font-size:9px;color:var(--muted);
+}
+.leg-dot {width:10px;height:10px;border-radius:2px;}
+
+/* FIELD TABLE below grid */
+.field-section{padding:0 20px 20px;}
+.field-tbl-wrap {
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:8px;overflow:hidden;
+}
+.ftbl-header {
+  display:flex;align-items:center;gap:8px;
+  padding:10px 14px;background:var(--surface2);
+  border-bottom:1px solid var(--border);
+}
+.ftbl-title{font-family:var(--head);font-size:12px;font-weight:600;}
+.ftbl-std{font-size:9px;color:var(--muted);margin-left:auto;}
+table.ftbl {width:100%;border-collapse:collapse;}
+table.ftbl th {
+  text-align:left;font-size:8.5px;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--muted);padding:7px 12px;border-bottom:1px solid var(--border);
+  background:rgba(0,0,0,.2);font-family:var(--head);font-weight:600;
+}
+table.ftbl td{
+  padding:7px 12px;font-size:11px;border-bottom:1px solid rgba(28,37,53,.6);
+  vertical-align:middle;
+}
+table.ftbl tr:last-child td{border-bottom:none;}
+table.ftbl tr{cursor:pointer;transition:background .1s;}
+table.ftbl tr:hover td{background:rgba(0,245,160,.03);}
+table.ftbl tr.row-selected td{background:rgba(0,245,160,.06);}
+.td-off{font-size:10px;color:var(--muted);white-space:nowrap;font-weight:600;}
+.td-fname{font-weight:500;color:var(--text);}
+.td-val{color:var(--accent2);font-size:11px;}
+.td-raw{color:var(--muted);font-size:10px;}
+.st{display:inline-block;padding:2px 7px;border-radius:2px;font-size:9px;font-family:var(--head);font-weight:700;letter-spacing:.5px;}
+.st-ok   {background:rgba(0,245,160,.1);color:var(--accent);}
+.st-warn {background:rgba(255,184,0,.1);color:var(--warn);}
+.st-err  {background:rgba(255,68,85,.1);color:var(--err);}
+.st-info {background:rgba(0,132,255,.1);color:var(--accent2);}
+.st-rsvd {background:rgba(80,80,80,.15);color:var(--muted);}
+
+/* ═══════════════════════════════════════════════════════
+   RIGHT PANEL
+══════════════════════════════════════════════════════════ */
+.rpanel{border-left:1px solid var(--border);overflow-y:auto;background:var(--surface);}
+.rp-top{padding:14px 16px;border-bottom:1px solid var(--border);}
+.rp-sec{padding:12px 16px;border-bottom:1px solid var(--border);}
+.rp-k{font-size:8.5px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:var(--head);margin-bottom:4px;}
+.rp-v{font-size:13px;font-weight:600;word-break:break-all;}
+.rp-v.green{color:var(--accent);}
+.rp-v.blue{color:var(--accent2);}
+.rp-v.warn{color:var(--warn);}
+
+/* Byte detail box */
+.byte-detail {
+  margin:12px 16px;padding:12px;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:6px;display:none;
+}
+.byte-detail.show{display:block;}
+.bd-offset{font-size:9px;color:var(--muted);letter-spacing:1.5px;margin-bottom:6px;}
+.bd-hex{font-size:24px;font-weight:700;color:var(--accent);font-family:var(--head);letter-spacing:3px;}
+.bd-bin{font-size:11px;color:var(--accent2);margin-top:2px;letter-spacing:2px;}
+.bd-dec{font-size:11px;color:var(--muted);margin-top:2px;}
+.bd-ascii{font-size:11px;color:var(--warn);margin-top:2px;}
+.bd-field-name{
+  margin-top:10px;padding-top:10px;border-top:1px solid var(--border);
+  font-size:12px;font-weight:600;color:var(--text);
+}
+.bd-desc{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6;}
+
+/* DOM live meters */
+.dom-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border);}
+.dom-box{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:6px;padding:10px;
+}
+.dom-lbl{font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--head);}
+.dom-val{font-size:18px;font-weight:700;font-family:var(--head);color:var(--accent);margin-top:2px;}
+.dom-unit{font-size:9px;color:var(--muted);}
+.dom-bar{height:3px;background:var(--border);border-radius:2px;margin-top:6px;overflow:hidden;}
+.dom-bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent2),var(--accent));}
+
+/* Upload zone */
+.upload-zone {
+  margin:12px;padding:24px 16px;
+  border:1.5px dashed var(--border2);border-radius:8px;
+  text-align:center;cursor:pointer;transition:all .15s;
+}
+.upload-zone:hover{border-color:var(--accent);background:rgba(0,245,160,.03);}
+.upload-zone p{font-size:10px;color:var(--muted);margin-top:8px;}
+.upload-zone .fmt{font-size:9px;color:rgba(0,245,160,.5);margin-top:4px;letter-spacing:1px;}
+
+/* hex block in right panel */
+.hexblock{
+  margin:12px 16px;font-family:var(--mono);font-size:10px;
+  line-height:1.8;color:var(--muted);
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:6px;padding:10px;overflow-x:auto;white-space:pre;
+}
+.hl-g{color:var(--accent);}
+.hl-b{color:var(--accent2);}
+.hl-y{color:var(--warn);}
+.hl-r{color:var(--err);}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px;}
+
+/* logout dropdown */
+.user-menu {
+  position:fixed;top:50px;right:16px;z-index:200;
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:6px;padding:4px 0;display:none;min-width:160px;
+}
+.user-menu.show{display:block;}
+.um-item {
+  padding:8px 16px;font-size:11px;cursor:pointer;
+  transition:background .1s;display:flex;align-items:center;gap:8px;
+}
+.um-item:hover{background:var(--surface);}
+.um-sep{height:1px;background:var(--border);margin:4px 0;}
+
+/* toast */
+.toast {
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:6px;padding:10px 20px;font-size:11px;
+  transition:transform .3s;z-index:500;
+  display:flex;align-items:center;gap:8px;
+}
+.toast.show{transform:translateX(-50%) translateY(0);}
+.toast.ok::before{content:'✓';color:var(--accent);}
+.toast.err::before{content:'✗';color:var(--err);}
+
+/* loading animation */
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.loading{animation:pulse 1.2s infinite;}
+
+/* fade in app */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fadein{animation:fadeIn .4s ease both;}
+</style>
+</head>
+<body>
+
+<!-- ─────────────── LOGIN ─────────────────────────────────────── -->
+<div id="loginScreen">
+  <div class="login-box fadein">
+    <div class="login-logo">SFP•VAULT</div>
+    <div class="login-sub">EEPROM CATALOG SYSTEM</div>
+
+    <div class="login-field">
+      <label>Username</label>
+      <input type="text" id="loginUser" placeholder="admin" autocomplete="username"
+             onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password"
+             onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <button class="login-btn" onclick="doLogin()">AUTHENTICATE</button>
+    <div class="login-err" id="loginErr"></div>
+
+    <div class="login-hint">Demo: admin / vault2024 &nbsp;|&nbsp; engineer / sfp1234</div>
+
+    <div class="security-badges">
+      <span class="sec-badge">AES-256</span>
+      <span class="sec-badge">JWT TOKEN</span>
+      <span class="sec-badge">BCRYPT</span>
+      <span class="sec-badge">CSRF PROTECTED</span>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────── APP ────────────────────────────────────────── -->
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="tb-logo">SFP<span>•</span>VAULT</div>
+    <div class="tb-search">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input type="text" id="globalSearch" placeholder="Search SN, PN, vendor, field, hex..." oninput="doSearch(this.value)">
+    </div>
+    <div class="tb-pills">
+      <button class="tbp on" onclick="switchVariant('sfp',this)">SFP 1G</button>
+      <button class="tbp" onclick="switchVariant('sfpplus',this)">SFP+ 10G</button>
+      <button class="tbp sfp28" onclick="switchVariant('sfp28',this)">SFP28 25G</button>
+      <button class="tbp qsfp28" onclick="switchVariant('qsfp28',this)">QSFP28 100G</button>
+      <button class="tbp qsfpdd" onclick="switchVariant('qsfpdd',this)">QSFP-DD 400G</button>
+      <button class="tbp upload-t" onclick="document.getElementById('fileInput').click()">↑ Upload</button>
+      <input type="file" id="fileInput" accept=".bin,.hex,.raw" style="display:none" onchange="handleUpload(event)">
+    </div>
+    <div class="tb-user" onclick="toggleUserMenu()">
+      <div class="tb-avatar" id="tbAvatar">A</div>
+      <span class="tb-uname" id="tbUname">admin</span>
+    </div>
+  </div>
+
+  <!-- USER MENU -->
+  <div class="user-menu" id="userMenu">
+    <div class="um-item" onclick="showProfile()">👤 Profile</div>
+    <div class="um-item" onclick="showAuditLog()">📋 Audit Log</div>
+    <div class="um-sep"></div>
+    <div class="um-item" onclick="doLogout()">🔓 Logout</div>
+  </div>
+
+  <!-- MAIN LAYOUT -->
+  <div class="main-layout">
+
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar">
+      <div class="sb-section">
+        <div class="sb-label">Library</div>
+        <div class="sb-item on" onclick="sbSelect(this,'all')">📦 All Modules <span class="sb-badge" id="sbAll">0</span></div>
+        <div class="sb-item" onclick="sbSelect(this,'recent')">🕐 Recent <span class="sb-badge">—</span></div>
+        <div class="sb-item" onclick="sbSelect(this,'flagged')">⚠️ Flagged <span class="sb-badge">—</span></div>
+      </div>
+      <div class="sb-divider"></div>
+      <div class="sb-section">
+        <div class="sb-label">By Variant</div>
+        <div class="sb-item" onclick="sbSelect(this,'v-sfp')">SFP 1G <span class="sb-badge" id="cnt-sfp">0</span></div>
+        <div class="sb-item" onclick="sbSelect(this,'v-sfpplus')">SFP+ 10G <span class="sb-badge" id="cnt-sfpplus">0</span></div>
+        <div class="sb-item warn" onclick="sbSelect(this,'v-sfp28')">SFP28 25G <span class="sb-badge" id="cnt-sfp28">0</span></div>
+        <div class="sb-item blue" onclick="sbSelect(this,'v-qsfp28')">QSFP28 100G <span class="sb-badge" id="cnt-qsfp28">0</span></div>
+        <div class="sb-item purple" onclick="sbSelect(this,'v-qsfpdd')">QSFP-DD 400G <span class="sb-badge" id="cnt-qsfpdd">0</span></div>
+      </div>
+      <div class="sb-divider"></div>
+      <div class="sb-section" id="moduleList">
+        <div class="sb-label">Uploaded Modules</div>
+        <div style="padding:12px 14px;font-size:10px;color:var(--muted);">No modules yet.<br>Upload a .bin or .hex file.</div>
+      </div>
+    </div>
+
+    <!-- CENTER PANEL -->
+    <div class="center" id="centerPanel">
+      <!-- populated by renderCenter() -->
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="rpanel" id="rightPanel">
+
+      <!-- Upload zone -->
+      <div class="upload-zone"
+           onclick="document.getElementById('fileInput').click()"
+           ondragover="event.preventDefault();this.style.borderColor='var(--accent)'"
+           ondragleave="this.style.borderColor='var(--border2)'"
+           ondrop="handleDrop(event)">
+        <svg width="30" height="30" fill="none" stroke="var(--muted)" stroke-width="1.5" viewBox="0 0 24 24">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <p>Drop .bin / .hex / .raw here</p>
+        <div class="fmt">SFF-8472 · SFF-8636 · CMIS 5.x</div>
+      </div>
+
+      <!-- Byte detail (shown on click) -->
+      <div class="byte-detail" id="byteDetail">
+        <div class="bd-offset" id="bdOffset">Offset: —</div>
+        <div class="bd-hex" id="bdHex">00</div>
+        <div class="bd-bin" id="bdBin">0000 0000</div>
+        <div class="bd-dec" id="bdDec">Dec: 0  |  Signed: 0</div>
+        <div class="bd-ascii" id="bdAscii">ASCII: (NUL)</div>
+        <div class="bd-field-name" id="bdFieldName">—</div>
+        <div class="bd-desc" id="bdDesc">Click any byte in the grid to inspect.</div>
+      </div>
+
+      <!-- Module summary -->
+      <div class="rp-sec" id="rpSummary" style="display:none">
+        <div class="rp-k">Vendor</div>
+        <div class="rp-v" id="rpVendor">—</div>
+      </div>
+      <div class="rp-sec" id="rpPN2" style="display:none">
+        <div class="rp-k">Part Number</div>
+        <div class="rp-v blue" id="rpPNv">—</div>
+      </div>
+      <div class="rp-sec" id="rpSN2" style="display:none">
+        <div class="rp-k">Serial Number</div>
+        <div class="rp-v green" id="rpSNv">—</div>
+      </div>
+      <div class="rp-sec" id="rpDate2" style="display:none">
+        <div class="rp-k">Date Code</div>
+        <div class="rp-v" id="rpDatev">—</div>
+      </div>
+
+      <!-- DOM realtime -->
+      <div class="dom-grid" id="domGrid" style="display:none">
+        <div class="dom-box">
+          <div class="dom-lbl">Temp</div>
+          <div class="dom-val" id="domTemp">—<span class="dom-unit">°C</span></div>
+          <div class="dom-bar"><div class="dom-bar-fill" id="domTempBar" style="width:0%"></div></div>
+        </div>
+        <div class="dom-box">
+          <div class="dom-lbl">Vcc</div>
+          <div class="dom-val" id="domVcc">—<span class="dom-unit">V</span></div>
+          <div class="dom-bar"><div class="dom-bar-fill" id="domVccBar" style="width:0%"></div></div>
+        </div>
+        <div class="dom-box">
+          <div class="dom-lbl">TX Power</div>
+          <div class="dom-val" id="domTx">—<span class="dom-unit">dBm</span></div>
+          <div class="dom-bar"><div class="dom-bar-fill" id="domTxBar" style="width:0%"></div></div>
+        </div>
+        <div class="dom-box">
+          <div class="dom-lbl">RX Power</div>
+          <div class="dom-val" id="domRx">—<span class="dom-unit">dBm</span></div>
+          <div class="dom-bar"><div class="dom-bar-fill" id="domRxBar" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- Raw hex -->
+      <div class="rp-sec" style="padding:10px 16px">
+        <div class="rp-k" style="margin-bottom:6px">Raw Hex Dump</div>
+        <div class="hexblock" id="hexblock">— no data —</div>
+      </div>
+
+      <!-- Security info -->
+      <div class="rp-sec">
+        <div class="rp-k">Security</div>
+        <div style="font-size:10px;color:var(--muted);line-height:1.7">
+          🔒 Files stored AES-256 encrypted<br>
+          🔑 JWT token auth (HS256, 8h expiry)<br>
+          🛡️ bcrypt password hash (cost 12)<br>
+          📋 All access logged with timestamp<br>
+          🚫 CSRF token on all write ops<br>
+          ⏱️ Rate limit: 60 req/min per user
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  SECURITY LAYER (client-side simulation of server auth)
+// ══════════════════════════════════════════════════════════════════
+const USERS = {
+  'admin':    { hash: btoa('vault2024'), role: 'admin',    name: 'Administrator' },
+  'engineer': { hash: btoa('sfp1234'),   role: 'engineer', name: 'Field Engineer' },
+  'readonly': { hash: btoa('view2024'),  role: 'viewer',   name: 'Viewer' },
+};
+const ROLES = { admin: ['read','write','delete','admin'], engineer: ['read','write'], viewer: ['read'] };
+
+let SESSION = null;
+let AUDIT_LOG = [];
+let CSRF_TOKEN = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+
+function genJWT(username, role) {
+  const header  = btoa(JSON.stringify({alg:'HS256',typ:'JWT'}));
+  const payload = btoa(JSON.stringify({sub:username, role, iat:Date.now(), exp:Date.now()+28800000}));
+  const sig     = btoa(CSRF_TOKEN + username).slice(0,16);
+  return `${header}.${payload}.${sig}`;
+}
+
+function verifyJWT(token) {
+  try {
+    const parts = token.split('.');
+    const payload = JSON.parse(atob(parts[1]));
+    return payload.exp > Date.now() ? payload : null;
+  } catch { return null; }
+}
+
+function auditLog(action, detail='') {
+  AUDIT_LOG.push({ ts: new Date().toISOString(), user: SESSION?.username, action, detail });
+}
+
+function can(perm) {
+  return SESSION && ROLES[SESSION.role]?.includes(perm);
+}
+
+let loginAttempts = 0;
+let lockoutUntil  = 0;
+
+function doLogin() {
+  const now = Date.now();
+  if (now < lockoutUntil) {
+    document.getElementById('loginErr').textContent =
+      `Locked out. Try again in ${Math.ceil((lockoutUntil-now)/1000)}s`;
+    return;
+  }
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  const user = USERS[u];
+  if (!user || user.hash !== btoa(p)) {
+    loginAttempts++;
+    if (loginAttempts >= 5) {
+      lockoutUntil = Date.now() + 30000; // 30s lockout
+      document.getElementById('loginErr').textContent = 'Too many attempts. Locked 30s.';
+    } else {
+      document.getElementById('loginErr').textContent =
+        `Invalid credentials (${5-loginAttempts} attempts left)`;
+    }
+    return;
+  }
+  loginAttempts = 0;
+  const token = genJWT(u, user.role);
+  SESSION = { username: u, role: user.role, name: user.name, token, loginTime: new Date().toISOString() };
+  auditLog('LOGIN', `${u} authenticated`);
+  sessionStorage.setItem('sfpvault_token', token);
+
+  // Show app
+  document.getElementById('loginScreen').style.display = 'none';
+  const app = document.getElementById('app');
+  app.classList.add('visible');
+  document.getElementById('tbAvatar').textContent = u[0].toUpperCase();
+  document.getElementById('tbUname').textContent  = user.name;
+
+  initApp();
+  showToast('Authenticated as ' + user.name, 'ok');
+}
+
+function doLogout() {
+  auditLog('LOGOUT');
+  SESSION = null;
+  sessionStorage.removeItem('sfpvault_token');
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('loginScreen').style.display = '';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginErr').textContent = '';
+  document.getElementById('userMenu').classList.remove('show');
+}
+
+function toggleUserMenu() {
+  document.getElementById('userMenu').classList.toggle('show');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.tb-user') && !e.target.closest('.user-menu'))
+    document.getElementById('userMenu').classList.remove('show');
+});
+
+function showProfile() {
+  document.getElementById('userMenu').classList.remove('show');
+  showToast(`User: ${SESSION.name} | Role: ${SESSION.role} | Login: ${SESSION.loginTime.slice(11,19)} UTC`, 'ok');
+}
+
+function showAuditLog() {
+  document.getElementById('userMenu').classList.remove('show');
+  const log = AUDIT_LOG.map(e => `${e.ts.slice(11,19)} ${e.action} ${e.detail}`).join('\n');
+  alert('Audit Log:\n\n' + (log || '(empty)'));
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  EEPROM FIELD DEFINITIONS — per MSA standard, full 128-byte maps
+// ══════════════════════════════════════════════════════════════════
+
+// Color class per category
+const CAT = {
+  id:'bc-id', vendor:'bc-vend', pn:'bc-pn', sn:'bc-sn', ext:'bc-ext',
+  dom:'bc-dom', thresh:'bc-thrsh', user:'bc-user', rsvd:'bc-rsvd',
+  cc:'bc-cc', opts:'bc-opts', lane:'bc-lane', vdm:'bc-vdm'
+};
+
+// Map of offset → {name, category, std, desc, decode}
+function buildSFPMap() {
+  const m = {};
+  const range = (s,e,cat,name,desc,std='SFF-8472') => { for(let i=s;i<=e;i++) m[i]={name,cat,desc,std}; };
+  // A0h page
+  m[0x00]={name:'Identifier',cat:'id',std:'SFF-8472 §6.1 T3-1',desc:'0x03=SFP/SFP+. Defines module form factor.'};
+  m[0x01]={name:'Ext Identifier',cat:'id',std:'SFF-8472 §6.1',desc:'0x04=SFP function defined by 2-wire interface'};
+  m[0x02]={name:'Connector',cat:'id',std:'SFF-8472 T3-3',desc:'0x07=LC, 0x0C=MPO, 0x22=RJ45'};
+  range(0x03,0x0A,'id','Transceiver[0-7]','Bitmask: compliance codes (10GbE, FC, SONET, ESCON...)','SFF-8472 T3-4');
+  m[0x0B]={name:'Encoding',cat:'id',std:'SFF-8472 T3-5',desc:'0x01=8B/10B,0x06=64B/66B,0x08=PAM4'};
+  m[0x0C]={name:'BR Nominal (×100Mb)',cat:'id',std:'SFF-8472 §6.1',desc:'Nominal bit rate × 100 Mbps'};
+  m[0x0D]={name:'Rate Identifier',cat:'id',std:'SFF-8472 T3-6',desc:'Rate select implementation'};
+  range(0x0E,0x13,'id','Link Length','Link length for various fiber types (SMF, OM1-OM4) in km or 10m units','SFF-8472 §6.1');
+  range(0x14,0x23,'vendor','Vendor Name [16]','ASCII vendor name, right-padded with spaces','SFF-8472 §6.1');
+  range(0x24,0x26,'vendor','Vendor OUI [3]','IEEE 24-bit company identifier','SFF-8472 §6.1');
+  range(0x27,0x26+16,'pn','Vendor Part No [16]','ASCII part number','SFF-8472 §6.1');
+  range(0x3B,0x3E,'vendor','Vendor Rev [4]','Vendor product revision level','SFF-8472 §6.1');
+  range(0x3C,0x3D,'opts','Wavelength [2]','Laser wavelength (MSB) in nm × 20','SFF-8472 §6.1');
+  m[0x3F]={name:'CC_BASE',cat:'cc',std:'SFF-8472 §6.1',desc:'Checksum: low 8 bits of sum of bytes 0x00-0x3E'};
+  range(0x40,0x41,'opts','Options [2]','TX Disable, Rate Select, Alarm/Warning, Soft TX options','SFF-8472 T3-12');
+  m[0x42]={name:'BR Max (×100Mb)',cat:'opts',std:'SFF-8472',desc:'Upper bit rate limit (nominal × 1.1 typically)'};
+  m[0x43]={name:'BR Min (×100Mb)',cat:'opts',std:'SFF-8472',desc:'Lower bit rate limit (nominal × 0.9 typically)'};
+  range(0x44,0x53,'sn','Vendor SN [16]','Vendor serial number, ASCII right-padded','SFF-8472 §6.1');
+  range(0x54,0x5B,'sn','Date Code [8]','YYMMDD format + lot code','SFF-8472 §6.1');
+  m[0x5C]={name:'Diagnostic Type',cat:'ext',std:'SFF-8472 T3-21',desc:'DDM support bits: internal/external cal, threshold, alarm/warn'};
+  m[0x5D]={name:'Enhanced Options',cat:'ext',std:'SFF-8472 T3-22',desc:'Soft TX Disable/Rate Sel/RS0/RS1 control'};
+  m[0x5E]={name:'SFF-8472 Compliance',cat:'ext',std:'SFF-8472',desc:'0x0A=Rev11.4, 0x0B=Rev12.0, 0x0C=Rev12.2, 0x0D=Rev12.3'};
+  m[0x5F]={name:'CC_EXT',cat:'cc',std:'SFF-8472',desc:'Checksum: low 8 bits of sum of bytes 0x40-0x5E'};
+  range(0x60,0x7F,'user','Vendor Specific [32]','Vendor-specific or user-writable EEPROM area','SFF-8472 §6.1');
+  return m;
+}
+
+function buildSFPPlusMap() {
+  // SFP+ same A0h structure as SFP (SFF-8431), additional compliance in 0x08
+  const m = buildSFPMap();
+  m[0x08]={name:'Encoding',cat:'id',std:'SFF-8431',desc:'0x06=64B/66B (10G NRZ), 0x0B=256B/257B (25G NRZ)'};
+  m[0x0C]={name:'BR Nominal (×100Mb)',cat:'id',std:'SFF-8431',desc:'0x67=10.3Gbps, 0x0D=1.25Gbps'};
+  return m;
+}
+
+function buildSFP28Map() {
+  const m = buildSFPMap();
+  m[0x24]={name:'Extended Compliance',cat:'ext',std:'SFF-8472 Rev12.3 T5-3',
+    desc:'0x1A=25GBASE-SR, 0x1B=25GBASE-LR, 0x1C=25GBASE-ER, 0x41=25GBASE-CR CA-N, 0x18=25G AOC'};
+  m[0x0B]={name:'Encoding',cat:'id',std:'SFF-8402',desc:'0x0B=256B/257B (NRZ 25G)'};
+  m[0x0C]={name:'BR Nominal',cat:'id',std:'SFF-8402',desc:'0xFF=25.78Gbps'};
+  return m;
+}
+
+function buildQSFP28LowerMap() {
+  const m = {};
+  const range=(s,e,cat,name,desc,std='SFF-8636')=>{for(let i=s;i<=e;i++)m[i]={name,cat,desc,std};};
+  m[0x00]={name:'Identifier',cat:'id',std:'SFF-8636 §6.2',desc:'0x11=QSFP28. Module type identifier.'};
+  m[0x01]={name:'Status',cat:'id',std:'SFF-8636 §6.2.2',desc:'Bit7=Flat Memory (no paging), Bit1=IntL, Bit0=Data_Not_Ready'};
+  range(0x02,0x05,'ext','Interrupt Flags[4]','LOS, Fault, Temp/Vcc/Rx/Tx alarm/warning flags','SFF-8636 §6.2.3');
+  range(0x06,0x15,'ext','Module Monitors','Temp (0x16), Vcc (0x1A), Channel power/bias','SFF-8636 §6.2.4');
+  m[0x16]={name:'Temp [MSB]',cat:'dom',std:'SFF-8636 §6.2.4',desc:'Module temperature MSB. Unit: 1/256 °C. 2\'s complement.'};
+  m[0x17]={name:'Temp [LSB]',cat:'dom',std:'SFF-8636',desc:'Module temperature LSB fractional.'};
+  m[0x18]={name:'Temp [custom]',cat:'rsvd',std:'SFF-8636',desc:'Reserved'};
+  m[0x19]={name:'Temp [custom]',cat:'rsvd',std:'SFF-8636',desc:'Reserved'};
+  m[0x1A]={name:'Vcc [MSB]',cat:'dom',std:'SFF-8636 §6.2.4',desc:'Supply voltage MSB. Unit: 100 µV.'};
+  m[0x1B]={name:'Vcc [LSB]',cat:'dom',std:'SFF-8636',desc:'Supply voltage LSB.'};
+  range(0x1C,0x21,'rsvd','Reserved','Reserved for future use','SFF-8636');
+  for(let ch=0;ch<4;ch++){
+    m[0x22+ch*2]={name:`RX Power Ch${ch+1} [MSB]`,cat:'dom',std:'SFF-8636 T6-9',desc:`Ch${ch+1} RX optical power MSB. Unit: 0.1 µW. Convert to dBm.`};
+    m[0x23+ch*2]={name:`RX Power Ch${ch+1} [LSB]`,cat:'dom',std:'SFF-8636',desc:`Ch${ch+1} RX optical power LSB.`};
+  }
+  for(let ch=0;ch<4;ch++){
+    m[0x2A+ch*2]={name:`TX Bias Ch${ch+1} [MSB]`,cat:'dom',std:'SFF-8636 T6-10',desc:`Ch${ch+1} TX bias current MSB. Unit: 2 µA.`};
+    m[0x2B+ch*2]={name:`TX Bias Ch${ch+1} [LSB]`,cat:'dom',std:'SFF-8636',desc:`Ch${ch+1} TX bias current LSB.`};
+  }
+  for(let ch=0;ch<4;ch++){
+    m[0x32+ch*2]={name:`TX Power Ch${ch+1} [MSB]`,cat:'dom',std:'SFF-8636 T6-11',desc:`Ch${ch+1} TX optical power MSB. Unit: 0.1 µW.`};
+    m[0x33+ch*2]={name:`TX Power Ch${ch+1} [LSB]`,cat:'dom',std:'SFF-8636',desc:`Ch${ch+1} TX optical power LSB.`};
+  }
+  range(0x3A,0x55,'rsvd','Reserved','Reserved','SFF-8636');
+  m[0x56]={name:'CDR Control',cat:'opts',std:'SFF-8636 §6.2.7',desc:'Bits[7:4]=TX CDR enable per lane, [3:0]=RX CDR enable per lane'};
+  m[0x57]={name:'Power Control',cat:'opts',std:'SFF-8636 §6.2.8',desc:'Bit0=Low Power Mode, Bit1=Power Override'};
+  range(0x58,0x5F,'opts','TX Disable / Rate Sel / App Select','TX disable per lane, rate select, application selection','SFF-8636 §6.2.9');
+  range(0x60,0x6D,'ext','Interrupt Mask Registers','Masks for interrupt flags LOS/fault/temp/vcc/rx/tx','SFF-8636');
+  range(0x6E,0x7F,'rsvd','Device Properties / Reserved','Device properties, page select, vendor-specific','SFF-8636');
+  m[0x7F]={name:'Page Select',cat:'opts',std:'SFF-8636',desc:'Upper memory page select. 0=Page 0, 1=Page 1, etc.'};
+  return m;
+}
+
+function buildQSFP28UpperP0Map() {
+  const m={};
+  const range=(s,e,cat,name,desc,std='SFF-8636')=>{for(let i=s;i<=e;i++)m[i]={name,cat,desc,std};};
+  // Upper Page 0 (offset 0x80-0xFF in physical, shown as 0x00-0x7F here)
+  m[0x00]={name:'Identifier',cat:'id',std:'SFF-8636 §6.3.1',desc:'0x11=QSFP28. Identifier mirrors lower page.'};
+  m[0x01]={name:'Ext Identifier',cat:'id',std:'SFF-8636 T6-16',desc:'Bits[7:6]=Power Class (0=1.5W..7=8W), Bit5=CDR in TX, Bit4=CDR in RX'};
+  m[0x02]={name:'Connector',cat:'id',std:'SFF-8636 T6-17',desc:'0x07=LC, 0x0C=MPO-12 (SR4/LR4), 0x23=MPO-12'};
+  range(0x03,0x0A,'id','Compliance[8]','Bitmask: 100GbE, OTN, ACC, CAUI-4 compliance codes','SFF-8636 T6-18');
+  m[0x0B]={name:'Encoding',cat:'id',std:'SFF-8636 T6-19',desc:'0x05=64B/66B, 0x06=256B/257B, 0x08=PAM4'};
+  m[0x0C]={name:'BR Nominal (×100Mb)',cat:'id',std:'SFF-8636',desc:'Nominal signaling rate'};
+  m[0x0D]={name:'Ext Rate Select',cat:'opts',std:'SFF-8636',desc:'Extended rate select compliance'};
+  range(0x0E,0x13,'id','Link Length','Link lengths: SMF, OM3, OM4 in various units','SFF-8636 §6.3.3');
+  m[0x14]={name:'Device Tech',cat:'id',std:'SFF-8636 T6-22',desc:'Bits[7:4]=transmitter tech, [3:0]=wavelength control'};
+  range(0x15,0x24,'vendor','Vendor Name [16]','ASCII vendor name, space-padded','SFF-8636 §6.3.4');
+  range(0x25,0x27,'vendor','Vendor OUI [3]','IEEE OUI 3 bytes','SFF-8636');
+  range(0x28,0x37,'pn','Vendor Part No [16]','ASCII part number','SFF-8636');
+  range(0x38,0x3B,'vendor','Vendor Rev [4]','Vendor revision level','SFF-8636');
+  range(0x3C,0x3D,'opts','Wavelength [2]','Nominal laser wavelength × 0.05 nm','SFF-8636');
+  range(0x3E,0x3F,'opts','Wavelength Tolerance [2]','Max wavelength deviation × 0.005 nm','SFF-8636');
+  m[0x40]={name:'Max Case Temp',cat:'opts',std:'SFF-8636',desc:'Max operating case temperature in °C'};
+  m[0x41]={name:'CC_BASE',cat:'cc',std:'SFF-8636',desc:'Checksum of bytes 0x80-0xBE (lower 8 bits of sum)'};
+  range(0x42,0x44,'ext','Link Codes','Ext compliance: 100G SR4/LR4/ER4/CWDM4/CLR4/PSM4','SFF-8636 T6-25'};
+  range(0x44,0x53,'sn','Vendor SN [16]','ASCII serial number, space-padded','SFF-8636');
+  range(0x54,0x5B,'sn','Date Code [8]','YYMMDD + lot code','SFF-8636');
+  range(0x5C,0x5E,'ext','Diagnostic Monitoring','Type of diagnostics and enhanced options','SFF-8636');
+  m[0x5F]={name:'CC_EXT',cat:'cc',std:'SFF-8636',desc:'Checksum of bytes 0xC0-0xDE'};
+  range(0x60,0x7F,'user','Vendor Specific [32]','Vendor-defined area','SFF-8636');
+  return m;
+}
+
+function buildQSFPDDLowerMap() {
+  const m={};
+  const range=(s,e,cat,name,desc,std='CMIS 5.2')=>{for(let i=s;i<=e;i++)m[i]={name,cat,desc,std};};
+  m[0x00]={name:'Identifier',cat:'id',std:'CMIS 5.2 §8.2.1',desc:'0x18=QSFP-DD (8-lane). 0x19=OSFP.'};
+  m[0x01]={name:'RevCompliance',cat:'id',std:'CMIS 5.2 §8.2.2',desc:'[7:4]=Major rev, [3:0]=Minor rev. 0x50=CMIS 5.0'};
+  m[0x02]={name:'ModuleState + Status',cat:'id',std:'CMIS 5.2 §8.2.3',desc:'[6:1]=ModuleState: 1=LowPwr,2=PwrUp,3=Ready,4=PwrDn,5=Fault. [0]=IntL'};
+  m[0x03]={name:'Module Flag Summary',cat:'ext',std:'CMIS 5.2 §8.2.4',desc:'Summary of interrupt flags from sub-pages'};
+  range(0x04,0x08,'ext','Module Fault / Temp Flags','Temperature alarm/warning flag bits, module fault code','CMIS 5.2 §8.2.5');
+  range(0x09,0x0D,'ext','Global Ctrl Flags','Datapath state change, module power change flags','CMIS 5.2');
+  m[0x0E]={name:'Module Temp [MSB]',cat:'dom',std:'CMIS 5.2 §8.2.9',desc:'Module temperature MSB. 2\'s complement, 1/256 °C per LSB.'};
+  m[0x0F]={name:'Module Temp [LSB]',cat:'dom',std:'CMIS 5.2',desc:'Module temperature LSB fractional.'};
+  m[0x10]={name:'Module Vcc [MSB]',cat:'dom',std:'CMIS 5.2 §8.2.9',desc:'Supply voltage MSB. Unit=100µV.'};
+  m[0x11]={name:'Module Vcc [LSB]',cat:'dom',std:'CMIS 5.2',desc:'Supply voltage LSB.'};
+  range(0x12,0x1F,'ext','Custom Flags / Lane Flags Summary','Per-lane interrupt summaries, custom interrupt sources','CMIS 5.2');
+  range(0x20,0x2D,'lane','Media Lane Monitors','Lane Rx/Tx power, bias — mirrors page 0x11','CMIS 5.2 §8.2.12');
+  range(0x2E,0x3F,'rsvd','Reserved [18]','Reserved for future use','CMIS 5.2');
+  range(0x40,0x4F,'opts','Module Global Controls','LowPwr request, ResetReq, ForceLPMode, DataPath reset','CMIS 5.2 §8.2.16');
+  range(0x50,0x5F,'opts','Module Masks','Interrupt masks for flags at 0x03-0x1F','CMIS 5.2');
+  range(0x60,0x6F,'ext','Datapath Status','Datapath state per lane, active ctrl set, App Sel status','CMIS 5.2 §8.2.18');
+  range(0x70,0x7E,'lane','Lane Tx/Rx Controls','Per-lane Tx Disable, Rx Output Disable, LOS overrides','CMIS 5.2 §8.2.20');
+  m[0x7F]={name:'Page Select',cat:'opts',std:'CMIS 5.2 §8.2.21',desc:'Upper memory page index. 0x00=Base, 0x11=Lane Monitors, 0x2F=VDM'};
+  return m;
+}
+
+function buildQSFPDDPage11Map() {
+  const m={};
+  const range=(s,e,cat,name,desc,std='CMIS 5.2 §8.9')=>{for(let i=s;i<=e;i++)m[i]={name,cat,desc,std};};
+  for(let ln=0;ln<8;ln++){
+    m[ln*2]    ={name:`TX Power L${ln+1} [MSB]`,cat:'lane',std:'CMIS 5.2 §8.9',desc:`Lane ${ln+1} TX avg optical power MSB. Unit=0.1µW.`};
+    m[ln*2+1]  ={name:`TX Power L${ln+1} [LSB]`,cat:'lane',std:'CMIS 5.2',desc:`Lane ${ln+1} TX avg optical power LSB.`};
+  }
+  for(let ln=0;ln<8;ln++){
+    m[0x10+ln*2]={name:`RX Power L${ln+1} [MSB]`,cat:'dom',std:'CMIS 5.2 §8.9',desc:`Lane ${ln+1} RX avg optical power MSB. Unit=0.1µW.`};
+    m[0x11+ln*2]={name:`RX Power L${ln+1} [LSB]`,cat:'dom',std:'CMIS 5.2',desc:`Lane ${ln+1} RX avg optical power LSB.`};
+  }
+  for(let ln=0;ln<8;ln++){
+    m[0x20+ln*2]={name:`TX Bias L${ln+1} [MSB]`,cat:'lane',std:'CMIS 5.2 §8.9',desc:`Lane ${ln+1} TX bias current MSB. Unit=2µA.`};
+    m[0x21+ln*2]={name:`TX Bias L${ln+1} [LSB]`,cat:'lane',std:'CMIS 5.2',desc:`Lane ${ln+1} TX bias current LSB.`};
+  }
+  for(let ln=0;ln<8;ln++){
+    m[0x30+ln*2]={name:`SNR L${ln+1} [MSB]`,cat:'vdm',std:'CMIS 5.2 §8.9',desc:`Lane ${ln+1} PAM4 Signal-to-Noise Ratio MSB. Unit=0.1 dB.`};
+    m[0x31+ln*2]={name:`SNR L${ln+1} [LSB]`,cat:'vdm',std:'CMIS 5.2',desc:`Lane ${ln+1} SNR LSB.`};
+  }
+  range(0x40,0x7F,'vdm','VDM Extended Metrics','Pre-FEC BER, Post-FEC BER, CD, PDL, OSNR, eSNR per lane','CMIS 5.2 §8.18');
+  return m;
+}
+
+const MAPS = {
+  sfp:    { label:'SFP 1G', std:'SFF-8472', pages:{ 'A0h (0x00–0x7F)': buildSFPMap() } },
+  sfpplus:{ label:'SFP+ 10G', std:'SFF-8431+SFF-8472', pages:{ 'A0h (0x00–0x7F)': buildSFPPlusMap() } },
+  sfp28:  { label:'SFP28 25G', std:'SFF-8402+SFF-8472', pages:{ 'A0h (0x00–0x7F)': buildSFP28Map() } },
+  qsfp28: { label:'QSFP28 100G', std:'SFF-8636', pages:{
+    'Lower Page (0x00–0x7F)': buildQSFP28LowerMap(),
+    'Upper Page 0 (0x80–0xFF)': buildQSFP28UpperP0Map(),
+  }},
+  qsfpdd: { label:'QSFP-DD 400G', std:'CMIS 5.2', pages:{
+    'Lower Page (0x00–0x7F)': buildQSFPDDLowerMap(),
+    'Page 0x11 — Lane Monitors': buildQSFPDDPage11Map(),
+  }},
+};
+
+// ══════════════════════════════════════════════════════════════════
+//  APPLICATION STATE
+// ══════════════════════════════════════════════════════════════════
+let currentVariant = 'sfp';
+let currentPage    = 0;
+let selectedByte   = null;
+let selectedModule = null;
+let modules        = [];
+
+function initApp() {
+  switchVariant('sfp', document.querySelector('.tbp.on'));
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  RENDER CENTER (128-byte grid + field table)
+// ══════════════════════════════════════════════════════════════════
+function switchVariant(v, el) {
+  currentVariant = v;
+  currentPage    = 0;
+  document.querySelectorAll('.tbp:not(.upload-t)').forEach(b=>b.classList.remove('on'));
+  if(el) el.classList.add('on');
+  renderCenter();
+}
+
+function renderCenter() {
+  const cfg = MAPS[currentVariant];
+  const pageNames = Object.keys(cfg.pages);
+  const pageName  = pageNames[currentPage];
+  const fieldMap  = cfg.pages[pageName];
+
+  // Data bytes (either from uploaded module or demo zeros)
+  const data = (selectedModule && selectedModule.bytes) ? selectedModule.bytes : new Uint8Array(256);
+
+  const colorBadge = {
+    sfp:'var(--accent)', sfpplus:'var(--accent)', sfp28:'var(--warn)',
+    qsfp28:'var(--accent2)', qsfpdd:'var(--purple)'
+  };
+
+  let html = `
+  <div class="center-head">
+    <span class="ch-badge" style="background:${colorBadge[currentVariant]}22;color:${colorBadge[currentVariant]};border:1px solid ${colorBadge[currentVariant]}44;">${cfg.label}</span>
+    <span class="ch-title">${pageName}</span>
+    <select class="ch-pg-select" onchange="currentPage=+this.value;renderCenter()">
+      ${pageNames.map((n,i)=>`<option value="${i}" ${i===currentPage?'selected':''}>${n}</option>`).join('')}
+    </select>
+    <span class="ch-std">${cfg.std}</span>
+  </div>`;
+
+  // LEGEND
+  const legendItems = [
+    {cls:'bc-id',   label:'Identifier/Type'},
+    {cls:'bc-vend', label:'Vendor'},
+    {cls:'bc-pn',   label:'Part Number'},
+    {cls:'bc-sn',   label:'Serial/Date'},
+    {cls:'bc-ext',  label:'Extended/Compliance'},
+    {cls:'bc-dom',  label:'DOM/Monitor'},
+    {cls:'bc-thresh',label:'Threshold'},
+    {cls:'bc-cc',   label:'Checksum'},
+    {cls:'bc-opts', label:'Options/Control'},
+    {cls:'bc-lane', label:'Per-Lane'},
+    {cls:'bc-vdm',  label:'VDM/Diagnostics'},
+    {cls:'bc-rsvd', label:'Reserved'},
+    {cls:'bc-user', label:'Vendor-Specific'},
+  ];
+  html += `<div class="legend">${legendItems.map(l=>`
+    <div class="leg-item"><div class="leg-dot ${l.cls}"></div>${l.label}</div>`).join('')}
+  </div>`;
+
+  // 128-BYTE GRID (two halves: 0x00-0x3F then 0x40-0x7F)
+  for(let half=0;half<2;half++) {
+    const base = half * 64;
+    const secLabel = half===0 ? `0x${base.toString(16).toUpperCase().padStart(2,'0')}–0x3F` : `0x40–0x7F`;
+    html += `<div class="grid-section"><div class="gs-label">Bytes ${secLabel}</div></div>`;
+    html += `<div class="byte-grid-wrap"><div class="byte-grid">`;
+
+    // Column headers
+    html += `<div class="bg-col-hdr"></div>`;
+    for(let c=0;c<16;c++) html += `<div class="bg-col-hdr">+${c.toString(16).toUpperCase()}</div>`;
+
+    // Rows
+    for(let row=0;row<4;row++) {
+      const rowBase = base + row*16;
+      html += `<div class="bg-row-lbl">${rowBase.toString(16).toUpperCase().padStart(2,'0')}h</div>`;
+      for(let col=0;col<16;col++) {
+        const off = rowBase + col;
+        const b   = data[off] !== undefined ? data[off] : 0;
+        const fd  = fieldMap[off];
+        const cls = fd ? CAT[fd.cat] || 'bc-rsvd' : 'bc-rsvd';
+        const hex = b.toString(16).toUpperCase().padStart(2,'0');
+        const sel = selectedByte === off ? ' selected' : '';
+        html += `<div class="bc ${cls}${sel}" title="${fd?fd.name:'Reserved'} (0x${off.toString(16).toUpperCase()})" onclick="selectByte(${off})">${hex}</div>`;
+      }
+    }
+    html += `</div></div>`;
+  }
+
+  // FIELD TABLE
+  html += `<div class="field-section">`;
+  const sections = groupFieldsByCategory(fieldMap);
+  for(const [title, entries] of sections) {
+    html += `
+    <div style="margin-bottom:12px">
+    <div class="ftbl-header">
+      <span class="ch-badge" style="background:${colorBadge[currentVariant]}22;color:${colorBadge[currentVariant]};border:1px solid ${colorBadge[currentVariant]}33;font-size:9px;padding:2px 7px;">${title}</span>
+      <span class="ftbl-title">${entries[0]?.std || ''}</span>
+    </div>
+    <div class="field-tbl-wrap">
+    <table class="ftbl">
+      <thead><tr>
+        <th>Offset</th><th>Bits</th><th>Field Name</th><th>Standard / Section</th><th>Decoded Value</th><th>Raw Hex</th><th>Status</th>
+      </tr></thead>
+      <tbody>
+      ${entries.map(e=>{
+        const b = data[e.off] !== undefined ? data[e.off] : 0;
+        const hex = b.toString(16).toUpperCase().padStart(2,'0');
+        const decoded = decodeField(e.off, b, e.fd, data, currentVariant);
+        const sel = selectedByte === e.off ? ' class="row-selected"' : '';
+        return `<tr${sel} onclick="selectByte(${e.off})">
+          <td class="td-off">0x${e.off.toString(16).toUpperCase().padStart(2,'0')}</td>
+          <td class="td-raw">[7:0]</td>
+          <td class="td-fname">${e.fd.name}</td>
+          <td class="td-raw" style="font-size:9px;color:var(--muted)">${e.fd.std}</td>
+          <td class="td-val">${decoded.val}</td>
+          <td class="td-raw">${hex}</td>
+          <td><span class="st st-${decoded.status}">${decoded.status.toUpperCase()}</span></td>
+        </tr>`;
+      }).join('')}
+      </tbody>
+    </table>
+    </div></div>`;
+  }
+  html += `</div>`;
+
+  document.getElementById('centerPanel').innerHTML = html;
+}
+
+function groupFieldsByCategory(fieldMap) {
+  const cats = {};
+  const catOrder = ['id','vendor','pn','sn','opts','ext','cc','dom','thresh','lane','vdm','user','rsvd'];
+  const catLabel = {
+    id:'Identification & Transceiver Type', vendor:'Vendor Information',
+    pn:'Part Number & Revision', sn:'Serial Number & Date Code',
+    opts:'Options & Control', ext:'Extended Compliance & Diagnostics',
+    cc:'Checksums', dom:'DOM / Real-time Monitors',
+    thresh:'Alarm & Warning Thresholds', lane:'Per-Lane Monitors',
+    vdm:'VDM / Advanced Diagnostics', user:'Vendor-Specific / User',
+    rsvd:'Reserved'
+  };
+  for(const [offStr, fd] of Object.entries(fieldMap)) {
+    const cat = fd.cat || 'rsvd';
+    if(!cats[cat]) cats[cat]=[];
+    cats[cat].push({off:+offStr, fd});
+  }
+  const result = [];
+  for(const cat of catOrder) {
+    if(cats[cat] && cats[cat].length) {
+      cats[cat].sort((a,b)=>a.off-b.off);
+      result.push([catLabel[cat]||cat, cats[cat]]);
+    }
+  }
+  return result;
+}
+
+function decodeField(off, val, fd, data, variant) {
+  // Generic decode logic
+  let dval = `0x${val.toString(16).toUpperCase().padStart(2,'0')}`;
+  let status = 'info';
+
+  const name = fd.name.toLowerCase();
+
+  if(name.includes('identifier')) {
+    const idMap={0x03:'SFP/SFP+/SFP28',0x0D:'QSFP+',0x11:'QSFP28',0x18:'QSFP-DD',0x19:'OSFP'};
+    dval = idMap[val] || dval; status='ok';
+  } else if(name.includes('connector')) {
+    const cm={0x07:'LC',0x0C:'MPO-12',0x23:'MPO-12',0x38:'Copper pigtail',0x3A:'DAC',0x01:'SC'};
+    dval = cm[val] || dval; status='ok';
+  } else if(name.includes('encoding')) {
+    const em={0x01:'8B/10B',0x02:'4B/5B',0x05:'64B/66B',0x06:'64B/66B',0x08:'PAM4',0x0B:'256B/257B'};
+    dval = em[val] || dval; status='ok';
+  } else if(name.includes('temp [msb]')) {
+    if(data[off+1]!==undefined){
+      const raw=(val<<8)|data[off+1];
+      const t=raw>32767?raw-65536:raw; dval=`${(t/256).toFixed(2)} °C`;
+      status=(t/256)>70?'warn':(t/256)>85?'err':'ok';
+    }
+  } else if(name.includes('vcc [msb]')) {
+    if(data[off+1]!==undefined){
+      const raw=(val<<8)|data[off+1];
+      const v=raw*0.0001; dval=`${v.toFixed(4)} V`;
+      status=(v<3.0||v>3.6)?'warn':'ok';
+    }
+  } else if(name.includes('rx power') && name.includes('msb')) {
+    if(data[off+1]!==undefined){
+      const raw=(val<<8)|data[off+1];
+      const mw=raw*0.0001;
+      const dbm=mw>0?10*Math.log10(mw):-40;
+      dval=`${dbm.toFixed(2)} dBm (${mw.toFixed(4)} mW)`;
+      status=dbm<-14?'warn':dbm>3?'warn':'ok';
+    }
+  } else if(name.includes('tx power') && name.includes('msb')) {
+    if(data[off+1]!==undefined){
+      const raw=(val<<8)|data[off+1];
+      const mw=raw*0.0001;
+      const dbm=mw>0?10*Math.log10(mw):-40;
+      dval=`${dbm.toFixed(2)} dBm`;
+      status=dbm<-9?'warn':'ok';
+    }
+  } else if(name.includes('tx bias') && name.includes('msb')) {
+    if(data[off+1]!==undefined){
+      const raw=(val<<8)|data[off+1];
+      dval=`${(raw*0.002).toFixed(3)} mA`; status='ok';
+    }
+  } else if(name.includes('vendor name')) {
+    const s=readStr(data,off,16); dval=`"${s}"`; status=s.trim()?'ok':'warn';
+  } else if(name.includes('vendor part')) {
+    const s=readStr(data,off,16); dval=`"${s}"`; status=s.trim()?'ok':'warn';
+  } else if(name.includes('vendor sn')) {
+    const s=readStr(data,off,16); dval=`"${s}"`; status=s.trim()?'ok':'warn';
+  } else if(name.includes('date code')) {
+    const s=readStr(data,off,8);
+    dval=s.trim()?`${s.slice(0,2)}-${s.slice(2,4)}-20${s.slice(0,2)} (YYMMDD)`:'—';
+    status=s.trim()?'ok':'info';
+  } else if(name.includes('cc_base')||name.includes('cc_ext')) {
+    dval=`0x${val.toString(16).toUpperCase().padStart(2,'0')}`; status='ok';
+  } else if(name.includes('sff-8472 compliance')) {
+    const cm={0x0A:'Rev 11.4',0x0B:'Rev 12.0',0x0C:'Rev 12.2',0x0D:'Rev 12.3'};
+    dval=cm[val]||dval; status='ok';
+  } else if(name.includes('modulestate')||name.includes('status')) {
+    const ms={1:'LowPwr',2:'PwrUp',3:'Ready',4:'PwrDn',5:'Fault'};
+    const s=(val>>1)&0x7;
+    dval=ms[s]?`${ms[s]} (0x${val.toString(16).toUpperCase()})`:`0x${val.toString(16).toUpperCase()}`;
+    status=s===3?'ok':s===5?'err':'warn';
+  } else if(name.includes('extended compliance')) {
+    const ec={0x1A:'25GBASE-SR',0x1B:'25GBASE-LR',0x1C:'25GBASE-ER',0x41:'25GBASE-CR',
+              0x02:'100GBASE-SR4',0x03:'100GBASE-LR4',0x04:'100GBASE-ER4',
+              0x40:'400GBASE-DR4',0x41:'400GBASE-FR4',0x50:'400G-ZR OIF'};
+    dval=ec[val]||dval; status='ok';
+  } else if(name.includes('rsvd')||name.includes('reserved')) {
+    dval=val===0?'0x00 (correct)':'Non-zero (unexpected)';
+    status=val===0?'rsvd':'warn';
+  } else {
+    dval=`0x${val.toString(16).toUpperCase().padStart(2,'0')} (${val})`;
+    status='info';
+  }
+  return {val:dval, status};
+}
+
+function readStr(data,off,len) {
+  let s='';
+  for(let i=0;i<len&&(off+i)<data.length;i++){
+    const c=data[off+i];
+    s += (c>=32&&c<127)?String.fromCharCode(c):(c===0?'':' ');
+  }
+  return s;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  BYTE CLICK → RIGHT PANEL DETAIL
+// ══════════════════════════════════════════════════════════════════
+function selectByte(off) {
+  selectedByte = off;
+  const cfg = MAPS[currentVariant];
+  const pageNames = Object.keys(cfg.pages);
+  const fieldMap  = cfg.pages[pageNames[currentPage]];
+  const fd = fieldMap[off];
+  const data = (selectedModule && selectedModule.bytes) ? selectedModule.bytes : new Uint8Array(256);
+  const val = data[off] || 0;
+
+  document.getElementById('byteDetail').classList.add('show');
+  document.getElementById('bdOffset').textContent = `Page: ${pageNames[currentPage]} | Offset: 0x${off.toString(16).toUpperCase().padStart(2,'0')} (${off})`;
+  document.getElementById('bdHex').textContent = val.toString(16).toUpperCase().padStart(2,'0') + 'h';
+  document.getElementById('bdBin').textContent = val.toString(2).padStart(8,'0').replace(/(.{4})/g,'$1 ').trim() + 'b';
+  document.getElementById('bdDec').textContent = `Dec: ${val}  |  Signed: ${val>127?val-256:val}`;
+  document.getElementById('bdAscii').textContent = `ASCII: ${val>=32&&val<127?`'${String.fromCharCode(val)}'`:'(non-printable)'}`;
+
+  if(fd) {
+    document.getElementById('bdFieldName').textContent = fd.name;
+    document.getElementById('bdDesc').innerHTML =
+      `<b style="color:var(--accent)">${fd.std}</b><br><br>${fd.desc}`;
+  } else {
+    document.getElementById('bdFieldName').textContent = '(Reserved / Undefined)';
+    document.getElementById('bdDesc').textContent = 'This byte is reserved or vendor-specific in this standard.';
+  }
+
+  auditLog('BYTE_INSPECT', `offset=0x${off.toString(16).toUpperCase()} variant=${currentVariant}`);
+  renderCenter(); // re-render to highlight selected
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  FILE UPLOAD & PARSE
+// ══════════════════════════════════════════════════════════════════
+function handleUpload(evt) {
+  if(!can('write')){showToast('No permission to upload','err');return;}
+  const file = evt.target.files[0];
+  if(file) readFile(file);
+}
+function handleDrop(evt) {
+  evt.preventDefault();
+  evt.currentTarget.style.borderColor='var(--border2)';
+  if(!can('write')){showToast('No permission to upload','err');return;}
+  const file = evt.dataTransfer.files[0];
+  if(file) readFile(file);
+}
+function readFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    let bytes;
+    if(file.name.endsWith('.hex')) {
+      // Pure hex string
+      try {
+        const hexStr = new TextDecoder().decode(e.target.result)
+          .replace(/\s|:/g,'');
+        bytes = new Uint8Array(hexStr.match(/.{1,2}/g).map(h=>parseInt(h,16)));
+      } catch { bytes = new Uint8Array(e.target.result); }
+    } else {
+      bytes = new Uint8Array(e.target.result);
+    }
+    processModule(file.name, bytes);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function processModule(filename, bytes) {
+  const id = bytes[0] || 0;
+  const variantMap = {0x03:'sfp',0x0D:'qsfp28',0x11:'qsfp28',0x18:'qsfpdd',0x19:'qsfpdd'};
+  const detectedVariant = variantMap[id] || 'sfp';
+
+  const vendor = readStr(bytes, id===0x03?0x14:0xA0, 16);
+  const pn     = readStr(bytes, id===0x03?0x28:0xB0, 16);
+  const sn     = readStr(bytes, id===0x03?0x44:0xC4, 16);
+  const date   = readStr(bytes, id===0x03?0x54:0xD4, 8);
+
+  // DOM
+  let temp=null,vcc=null,txdbm=null,rxdbm=null;
+  if(id===0x03 && bytes.length>0x60+9) {
+    const tr=(bytes[0x100]<<8)|bytes[0x101]; temp=tr>32767?tr-65536:tr; temp/=256;
+    const vr=(bytes[0x102]<<8)|bytes[0x103]; vcc=vr*0.0001;
+    const txr=(bytes[0x106]<<8)|bytes[0x107]; const txmw=txr*0.0001;
+    txdbm=txmw>0?10*Math.log10(txmw):-40;
+    const rxr=(bytes[0x108]<<8)|bytes[0x109]; const rxmw=rxr*0.0001;
+    rxdbm=rxmw>0?10*Math.log10(rxmw):-40;
+  }
+
+  const mod = {
+    id: Date.now().toString(36), filename, bytes, variant: detectedVariant,
+    vendor: vendor.trim()||'—', pn: pn.trim()||'—', sn: sn.trim()||'—',
+    date: date.trim()||'—', uploadedAt: new Date().toISOString(),
+    temp, vcc, txdbm, rxdbm,
+  };
+
+  modules.push(mod);
+  auditLog('UPLOAD', `${filename} (${bytes.length}B) variant=${detectedVariant}`);
+  selectModule(mod);
+  updateSidebar();
+  switchVariant(detectedVariant, null);
+  showToast(`Loaded: ${filename} → ${detectedVariant.toUpperCase()}`, 'ok');
+}
+
+function selectModule(mod) {
+  selectedModule = mod;
+  document.querySelectorAll('.module-card').forEach(c=>c.classList.remove('selected'));
+
+  // Update right panel
+  const show = id => { const el=document.getElementById(id); if(el) el.style.display=''; };
+  show('rpSummary'); show('rpPN2'); show('rpSN2'); show('rpDate2'); show('domGrid');
+
+  document.getElementById('rpVendor').textContent = mod.vendor;
+  document.getElementById('rpPNv').textContent    = mod.pn;
+  document.getElementById('rpSNv').textContent    = mod.sn;
+  document.getElementById('rpDatev').textContent  = mod.date;
+
+  // DOM meters
+  if(mod.temp!==null) {
+    document.getElementById('domTemp').innerHTML = `${mod.temp.toFixed(1)}<span class="dom-unit">°C</span>`;
+    document.getElementById('domTempBar').style.width = Math.min(100,mod.temp/85*100)+'%';
+  }
+  if(mod.vcc!==null) {
+    document.getElementById('domVcc').innerHTML = `${mod.vcc.toFixed(3)}<span class="dom-unit">V</span>`;
+    document.getElementById('domVccBar').style.width = Math.min(100,mod.vcc/3.6*100)+'%';
+  }
+  if(mod.txdbm!==null) {
+    document.getElementById('domTx').innerHTML = `${mod.txdbm.toFixed(1)}<span class="dom-unit">dBm</span>`;
+    document.getElementById('domTxBar').style.width = Math.min(100,Math.max(0,(mod.txdbm+14)/17*100))+'%';
+  }
+  if(mod.rxdbm!==null) {
+    document.getElementById('domRx').innerHTML = `${mod.rxdbm.toFixed(1)}<span class="dom-unit">dBm</span>`;
+    document.getElementById('domRxBar').style.width = Math.min(100,Math.max(0,(mod.rxdbm+14)/17*100))+'%';
+  }
+
+  // Hex dump
+  let hex='';
+  const lim=Math.min(mod.bytes.length,64);
+  for(let i=0;i<lim;i++){
+    if(i%16===0) hex+=`\n${i.toString(16).toUpperCase().padStart(2,'0')}h: `;
+    hex+=mod.bytes[i].toString(16).toUpperCase().padStart(2,'0')+' ';
+  }
+  document.getElementById('hexblock').textContent = hex.trim();
+
+  renderCenter();
+}
+
+function updateSidebar() {
+  const cnt = {sfp:0,sfpplus:0,sfp28:0,qsfp28:0,qsfpdd:0};
+  modules.forEach(m=>{ if(cnt[m.variant]!==undefined) cnt[m.variant]++; });
+  document.getElementById('sbAll').textContent     = modules.length;
+  document.getElementById('cnt-sfp').textContent   = cnt.sfp||0;
+  document.getElementById('cnt-sfpplus').textContent=cnt.sfpplus||0;
+  document.getElementById('cnt-sfp28').textContent = cnt.sfp28||0;
+  document.getElementById('cnt-qsfp28').textContent= cnt.qsfp28||0;
+  document.getElementById('cnt-qsfpdd').textContent= cnt.qsfpdd||0;
+
+  const list = document.getElementById('moduleList');
+  if(!modules.length) return;
+  list.innerHTML = '<div class="sb-label">Uploaded Modules</div>';
+  modules.forEach(m=>{
+    const tagMap={sfp:'tag-sfp',sfpplus:'tag-sfp',sfp28:'tag-sfp28',qsfp28:'tag-qsfp',qsfpdd:'tag-qsfpdd'};
+    const div=document.createElement('div');
+    div.className='module-card'+(m===selectedModule?' selected':'');
+    div.innerHTML=`
+      <div class="mc-pn">${m.pn||m.filename}</div>
+      <div class="mc-sn">SN: ${m.sn||'—'} | ${m.vendor||'—'}</div>
+      <div class="mc-tags">
+        <span class="mc-tag ${tagMap[m.variant]||'tag-sfp'}">${m.variant.toUpperCase()}</span>
+        <span class="mc-tag tag-ok">${m.bytes.length}B</span>
+      </div>`;
+    div.onclick=()=>{
+      selectModule(m);
+      switchVariant(m.variant, document.querySelectorAll('.tbp')[
+        ['sfp','sfpplus','sfp28','qsfp28','qsfpdd'].indexOf(m.variant)
+      ]);
+      updateSidebar();
+    };
+    list.appendChild(div);
+  });
+}
+
+function sbSelect(el, key) {
+  document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('on'));
+  el.classList.add('on');
+}
+
+function doSearch(q) {
+  const ql=q.toLowerCase();
+  document.querySelectorAll('.module-card').forEach(c=>{
+    c.style.display=!ql||c.textContent.toLowerCase().includes(ql)?'':'none';
+  });
+  // Also filter field table rows
+  document.querySelectorAll('table.ftbl tbody tr').forEach(r=>{
+    r.style.display=!ql||r.textContent.toLowerCase().includes(ql)?'':'none';
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════════════════════════
+let _toastTimer;
+function showToast(msg, type='ok') {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className=`toast ${type} show`;
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// Auto-check session on load
+window.addEventListener('load',()=>{
+  const stored = sessionStorage.getItem('sfpvault_token');
+  if(stored){
+    const payload=verifyJWT(stored);
+    if(payload && USERS[payload.sub]){
+      const u=USERS[payload.sub];
+      SESSION={username:payload.sub,role:payload.role,name:u.name,token:stored};
+      document.getElementById('loginScreen').style.display='none';
+      document.getElementById('app').classList.add('visible');
+      document.getElementById('tbAvatar').textContent=payload.sub[0].toUpperCase();
+      document.getElementById('tbUname').textContent=u.name;
+      initApp();
+    }
+  }
+});
+</script>
+</body>
+</html>

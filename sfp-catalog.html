@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFP•VAULT — EEPROM Catalog</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111318;
+    --surface2:  #181c22;
+    --border:    #1f2530;
+    --accent:    #00e5a0;
+    --accent2:   #0090ff;
+    --warn:      #ffb800;
+    --text:      #d4dae6;
+    --muted:     #545f72;
+    --mono:      'Space Mono', monospace;
+    --sans:      'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* ─── TOPBAR ─── */
+  header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(10,12,16,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 20px;
+    padding: 0 24px; height: 56px;
+  }
+  .logo {
+    font-family: var(--mono); font-size: 15px; font-weight: 700;
+    color: var(--accent); letter-spacing: 2px; white-space: nowrap;
+  }
+  .logo span { color: var(--muted); }
+  .search-wrap {
+    flex: 1; position: relative; max-width: 480px;
+  }
+  .search-wrap input {
+    width: 100%; padding: 8px 14px 8px 38px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-family: var(--mono);
+    font-size: 12px; outline: none; transition: border .2s;
+  }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-wrap svg {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted);
+  }
+  .search-wrap input::placeholder { color: var(--muted); }
+
+  .hdr-pills { display: flex; gap: 8px; margin-left: auto; }
+  .pill {
+    padding: 5px 12px; border-radius: 4px; font-size: 11px;
+    font-family: var(--mono); font-weight: 700; cursor: pointer;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); transition: all .15s; text-transform: uppercase;
+  }
+  .pill.active, .pill:hover {
+    background: var(--accent); color: #000; border-color: var(--accent);
+  }
+  .pill.upload-btn {
+    background: var(--accent2); color: #fff; border-color: var(--accent2);
+  }
+  .pill.upload-btn:hover { opacity: .85; }
+
+  /* ─── LAYOUT ─── */
+  .layout {
+    display: grid;
+    grid-template-columns: 240px 1fr 360px;
+    gap: 0;
+    margin-top: 56px;
+    height: calc(100vh - 56px);
+  }
+
+  /* ─── LEFT SIDEBAR ─── */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 16px 0;
+    background: var(--surface);
+  }
+  .sidebar-section { margin-bottom: 24px; }
+  .sidebar-label {
+    padding: 0 16px 8px;
+    font-size: 10px; font-family: var(--mono);
+    color: var(--muted); letter-spacing: 2px; text-transform: uppercase;
+  }
+  .nav-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 16px; cursor: pointer; transition: background .12s;
+    border-left: 2px solid transparent; font-size: 13px;
+  }
+  .nav-item:hover { background: var(--surface2); }
+  .nav-item.active {
+    background: rgba(0,229,160,0.07);
+    border-left-color: var(--accent);
+    color: var(--accent);
+  }
+  .nav-badge {
+    font-family: var(--mono); font-size: 10px;
+    background: var(--surface2); padding: 2px 6px; border-radius: 3px;
+    color: var(--muted);
+  }
+  .nav-item.active .nav-badge { background: rgba(0,229,160,.15); color: var(--accent); }
+
+  /* ─── CENTER: TABLE LIST ─── */
+  .center {
+    overflow-y: auto; background: var(--bg);
+  }
+  .center-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .variant-badge {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 3px; text-transform: uppercase;
+  }
+  .vb-sfp    { background: rgba(0,144,255,.15); color: var(--accent2); border: 1px solid rgba(0,144,255,.3); }
+  .vb-sfp28  { background: rgba(255,184,0,.12); color: var(--warn); border: 1px solid rgba(255,184,0,.3); }
+  .vb-qsfp   { background: rgba(0,229,160,.1); color: var(--accent); border: 1px solid rgba(0,229,160,.25); }
+  .vb-qsfpdd { background: rgba(180,80,255,.12); color: #c080ff; border: 1px solid rgba(180,80,255,.3); }
+  .vb-coherent { background: rgba(255,60,80,.1); color: #ff6070; border: 1px solid rgba(255,60,80,.3); }
+
+  .center-title { font-size: 15px; font-weight: 600; }
+  .center-sub { font-size: 11px; font-family: var(--mono); color: var(--muted); margin-left: auto; }
+
+  /* ─── EEPROM TABLE CARDS ─── */
+  .table-cards { padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .table-card:hover { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(0,229,160,.1); }
+  .table-card.expanded { border-color: var(--accent); }
+
+  .card-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    background: var(--surface2);
+  }
+  .card-addr {
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    color: var(--accent); min-width: 48px;
+  }
+  .card-name { font-weight: 600; font-size: 13px; flex: 1; }
+  .card-desc { font-size: 11px; color: var(--muted); }
+  .card-bytes {
+    font-family: var(--mono); font-size: 10px;
+    color: var(--muted); margin-left: auto; white-space: nowrap;
+  }
+  .card-toggle {
+    width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); transition: transform .2s;
+  }
+  .table-card.expanded .card-toggle { transform: rotate(180deg); color: var(--accent); }
+
+  /* ─── FIELD ROWS ─── */
+  .field-table { width: 100%; border-collapse: collapse; display: none; }
+  .table-card.expanded .field-table { display: table; }
+
+  .field-table th {
+    text-align: left; font-family: var(--mono); font-size: 9px;
+    letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
+    padding: 8px 16px; border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,.2);
+  }
+  .field-table td {
+    padding: 7px 16px; font-size: 12px;
+    border-bottom: 1px solid rgba(31,37,48,.7);
+    vertical-align: middle;
+  }
+  .field-table tr:last-child td { border-bottom: none; }
+  .field-table tr:hover td { background: rgba(0,229,160,.03); }
+
+  .td-byte {
+    font-family: var(--mono); font-size: 11px;
+    color: var(--muted); white-space: nowrap;
+  }
+  .td-field { font-weight: 500; color: var(--text); }
+  .td-val {
+    font-family: var(--mono); font-size: 12px; color: var(--accent2);
+  }
+  .td-raw {
+    font-family: var(--mono); font-size: 10px; color: var(--muted);
+  }
+  .td-status {
+    display: inline-block; padding: 2px 8px; border-radius: 3px;
+    font-size: 10px; font-family: var(--mono); font-weight: 700;
+  }
+  .st-ok  { background: rgba(0,229,160,.12); color: var(--accent); }
+  .st-warn{ background: rgba(255,184,0,.12); color: var(--warn); }
+  .st-err { background: rgba(255,60,80,.12); color: #ff6070; }
+  .st-info{ background: rgba(0,144,255,.1); color: var(--accent2); }
+
+  /* ─── RIGHT PANEL ─── */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    background: var(--surface);
+  }
+  .rp-header {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px;
+  }
+  .rp-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .rp-key {
+    font-size: 10px; font-family: var(--mono); color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 4px;
+  }
+  .rp-val {
+    font-family: var(--mono); font-size: 13px; font-weight: 700;
+    color: var(--text); word-break: break-all;
+  }
+  .rp-val.accent { color: var(--accent); }
+  .rp-val.blue { color: var(--accent2); }
+
+  /* hex dump */
+  .hex-dump {
+    font-family: var(--mono); font-size: 10px;
+    line-height: 1.7; color: var(--muted);
+    padding: 0; margin: 0;
+    white-space: pre-wrap;
+  }
+  .hex-dump .hl { color: var(--accent); font-weight: 700; }
+  .hex-dump .hl2 { color: var(--accent2); }
+  .hex-dump .hl3 { color: var(--warn); }
+
+  /* progress bars */
+  .bar-wrap { margin-top: 8px; }
+  .bar-label {
+    display: flex; justify-content: space-between;
+    font-size: 11px; margin-bottom: 4px;
+  }
+  .bar-label .name { color: var(--text); }
+  .bar-label .val  { font-family: var(--mono); color: var(--accent); }
+  .bar-bg {
+    height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    transition: width .4s ease;
+  }
+
+  /* upload zone */
+  .upload-zone {
+    margin: 16px 20px;
+    border: 1.5px dashed var(--border);
+    border-radius: 8px; padding: 20px;
+    text-align: center; cursor: pointer;
+    transition: border-color .15s;
+  }
+  .upload-zone:hover { border-color: var(--accent); }
+  .upload-zone p { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .upload-zone .fmt { font-family: var(--mono); font-size: 10px;
+    color: var(--accent); margin-top: 4px; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* drop highlight */
+  .nav-item .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); margin-right: 2px;
+    display: none;
+  }
+  .nav-item.active .dot { display: block; }
+
+  .stat-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stat-box {
+    background: var(--surface2); border-radius: 6px; padding: 10px 12px;
+    border: 1px solid var(--border);
+  }
+  .stat-label { font-size: 9px; font-family: var(--mono); color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1.5px; }
+  .stat-num { font-size: 18px; font-family: var(--mono); font-weight: 700;
+    color: var(--accent); margin-top: 2px; }
+  .stat-unit { font-size: 10px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">SFP<span>•</span>VAULT</div>
+  <div class="search-wrap">
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input type="text" placeholder="Search SN, vendor, field, hex value..." id="globalSearch">
+  </div>
+  <div class="hdr-pills">
+    <button class="pill active" onclick="setVariant('SFP/SFP+')">SFP 1G</button>
+    <button class="pill" onclick="setVariant('SFP+ 10G')">SFP+ 10G</button>
+    <button class="pill" onclick="setVariant('SFP28 25G')">SFP28 25G</button>
+    <button class="pill" onclick="setVariant('QSFP+ 40G')">QSFP+ 40G</button>
+    <button class="pill" onclick="setVariant('QSFP28 100G')">QSFP28 100G</button>
+    <button class="pill" onclick="setVariant('QSFP-DD 400G')">QSFP-DD 400G</button>
+    <button class="pill upload-btn" onclick="document.getElementById('fileInput').click()">↑ Upload .bin/.hex</button>
+    <input type="file" id="fileInput" accept=".bin,.hex,.raw" style="display:none" onchange="handleFile(event)">
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Catalog</div>
+      <div class="nav-item active" onclick="navSelect(this,'all')">
+        <span>📦 All Modules</span>
+        <span class="nav-badge">24</span>
+      </div>
+      <div class="nav-item" onclick="navSelect(this,'recent')">
+        <span>🕐 Recent</span>
+        <span class="nav-badge">5</span>
+      </div>
+      <div class="nav-item" onclick="navSelect(this,'flagged')">
+        <span>⚠️ Flagged</span>
+        <span class="nav-badge">2</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Form Factor</div>
+      <div class="nav-item" onclick="navSelect(this,'sfp1g')"><div class="dot"></div>SFP 1G<span class="nav-badge">6</span></div>
+      <div class="nav-item" onclick="navSelect(this,'sfp10g')"><div class="dot"></div>SFP+ 10G<span class="nav-badge">8</span></div>
+      <div class="nav-item" onclick="navSelect(this,'sfp28')"><div class="dot"></div>SFP28 25G<span class="nav-badge">3</span></div>
+      <div class="nav-item" onclick="navSelect(this,'qsfpp')"><div class="dot"></div>QSFP+ 40G<span class="nav-badge">2</span></div>
+      <div class="nav-item" onclick="navSelect(this,'qsfp28')"><div class="dot"></div>QSFP28 100G<span class="nav-badge">3</span></div>
+      <div class="nav-item" onclick="navSelect(this,'qsfpdd')"><div class="dot"></div>QSFP-DD 400G<span class="nav-badge">2</span></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">By Vendor</div>
+      <div class="nav-item" onclick="navSelect(this,'cisco')">Cisco / Finisar<span class="nav-badge">7</span></div>
+      <div class="nav-item" onclick="navSelect(this,'jdsu')">Lumentum / JDSU<span class="nav-badge">4</span></div>
+      <div class="nav-item" onclick="navSelect(this,'innolight')">Innolight<span class="nav-badge">5</span></div>
+      <div class="nav-item" onclick="navSelect(this,'hisense')">Hisense / HG<span class="nav-badge">3</span></div>
+      <div class="nav-item" onclick="navSelect(this,'other')">Others<span class="nav-badge">5</span></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Media Type</div>
+      <div class="nav-item" onclick="navSelect(this,'sr')">SR (Multimode)<span class="nav-badge">8</span></div>
+      <div class="nav-item" onclick="navSelect(this,'lr')">LR (Single-mode)<span class="nav-badge">10</span></div>
+      <div class="nav-item" onclick="navSelect(this,'er')">ER / ZR<span class="nav-badge">3</span></div>
+      <div class="nav-item" onclick="navSelect(this,'cwdm')">CWDM / DWDM<span class="nav-badge">3</span></div>
+    </div>
+  </aside>
+
+  <!-- CENTER: TABLE VIEW -->
+  <main class="center" id="mainContent">
+    <div class="center-header">
+      <span class="variant-badge vb-sfp">SFF-8472</span>
+      <span class="center-title" id="variantTitle">SFP / SFP+ — A0h Page (0x00–0x7F)</span>
+      <span class="center-sub" id="centerSub">256 bytes • Base ID Fields</span>
+    </div>
+    <div class="table-cards" id="tableCards">
+      <!-- Rendered by JS -->
+    </div>
+  </main>
+
+  <!-- RIGHT PANEL -->
+  <aside class="right-panel">
+    <div class="rp-header">Module Detail</div>
+
+    <!-- Upload zone -->
+    <div class="upload-zone" onclick="document.getElementById('fileInput').click()"
+         ondragover="event.preventDefault();this.style.borderColor='var(--accent)'"
+         ondragleave="this.style.borderColor='var(--border)'"
+         ondrop="handleDrop(event)">
+      <svg width="28" height="28" fill="none" stroke="var(--muted)" stroke-width="1.5" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p>Drop .bin / .hex / .raw file</p>
+      <div class="fmt">SFF-8472 · SFF-8636 · CMIS</div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stat-grid" id="statGrid">
+      <div class="stat-box">
+        <div class="stat-label">Temp</div>
+        <div class="stat-num">42<span class="stat-unit">°C</span></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Voltage</div>
+        <div class="stat-num">3.29<span class="stat-unit">V</span></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">TX Power</div>
+        <div class="stat-num">-1.2<span class="stat-unit">dBm</span></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">RX Power</div>
+        <div class="stat-num">-3.8<span class="stat-unit">dBm</span></div>
+      </div>
+    </div>
+
+    <!-- Key fields -->
+    <div class="rp-section">
+      <div class="rp-key">Vendor Name</div>
+      <div class="rp-val" id="rpVendor">CISCO-FINISAR</div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-key">Part Number</div>
+      <div class="rp-val blue" id="rpPN">FTLX8574D3BCL</div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-key">Serial Number</div>
+      <div class="rp-val accent" id="rpSN">FNS203208RV</div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-key">Date Code</div>
+      <div class="rp-val" id="rpDate">231105 (2023-Nov-05)</div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-key">Connector / Fiber</div>
+      <div class="rp-val" id="rpConn">LC Duplex / Multimode OM3</div>
+    </div>
+
+    <!-- Bars -->
+    <div class="rp-section">
+      <div class="rp-key">Link Margins</div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span class="name">TX Budget</span><span class="val">78%</span></div>
+        <div class="bar-bg"><div class="bar-fill" style="width:78%"></div></div>
+      </div>
+      <div class="bar-wrap" style="margin-top:10px">
+        <div class="bar-label"><span class="name">RX Sensitivity</span><span class="val">61%</span></div>
+        <div class="bar-bg"><div class="bar-fill" style="width:61%"></div></div>
+      </div>
+    </div>
+
+    <!-- Hex dump -->
+    <div class="rp-section">
+      <div class="rp-key" style="margin-bottom:8px">Raw Hex Dump (A0h 0x00–0x1F)</div>
+      <pre class="hex-dump" id="hexDump">00: <span class="hl">03</span> <span class="hl2">04</span> 07 20 00 00 00 00
+08: 00 00 00 00 <span class="hl3">11</span> 00 00 00
+10: <span class="hl2">43 49 53 43 4F 2D 46 49</span>
+18: <span class="hl2">4E 49 53 41 52 20 20 20</span></pre>
+    </div>
+  </aside>
+</div>
+
+<script>
+// ─── DATA: EEPROM TABLE DEFINITIONS ───────────────────────────────────
+const EEPROM_TABLES = {
+  "SFP/SFP+": [
+    {
+      addr: "A0h", name: "Base ID Fields", desc: "Physical & interface type identifiers",
+      bytes: "0x00–0x0B", std: "SFF-8472 §6.1",
+      fields: [
+        { byte: "0x00", bits:"7:0", name:"Identifier",        val:"0x03 = SFP",         raw:"03",      status:"ok" },
+        { byte: "0x01", bits:"7:0", name:"Ext. Identifier",   val:"0x04 = SFP function",raw:"04",      status:"ok" },
+        { byte: "0x02", bits:"7:0", name:"Connector",         val:"0x07 = LC",          raw:"07",      status:"ok" },
+        { byte: "0x03", bits:"7:0", name:"Transceiver 10GbE", val:"0x10 = 10GBASE-SR",  raw:"10",      status:"ok" },
+        { byte: "0x08", bits:"7:0", name:"Encoding",          val:"0x06 = 64B/66B",     raw:"06",      status:"ok" },
+        { byte: "0x09", bits:"7:0", name:"Bit Rate (nom.)",   val:"103 × 100 Mbps",     raw:"67",      status:"ok" },
+        { byte: "0x0A", bits:"7:0", name:"Rate Select",       val:"0x00 = not impl.",   raw:"00",      status:"info"},
+        { byte: "0x0B", bits:"7:0", name:"Link Length SMF km",val:"0 km",               raw:"00",      status:"info"},
+      ]
+    },
+    {
+      addr: "A0h", name: "Vendor Info", desc: "Manufacturer identification strings",
+      bytes: "0x14–0x3F", std: "SFF-8472 §6.1",
+      fields: [
+        { byte: "0x14–0x23", bits:"—", name:"Vendor Name",    val:"CISCO-FINISAR",        raw:"43 49 53...", status:"ok"  },
+        { byte: "0x24",      bits:"7:0",name:"Vendor OUI[0]", val:"0x00",                 raw:"00",          status:"info"},
+        { byte: "0x28–0x37", bits:"—", name:"Vendor Part No.",val:"FTLX8574D3BCL",        raw:"46 54 4C...", status:"ok"  },
+        { byte: "0x38–0x3B", bits:"—", name:"Vendor Rev",     val:"A   ",                 raw:"41 20 20 20", status:"ok"  },
+      ]
+    },
+    {
+      addr: "A0h", name: "Extended ID & Options", desc: "Enhanced features, signal rate, options",
+      bytes: "0x40–0x57", std: "SFF-8472 §6.1",
+      fields: [
+        { byte: "0x40–0x41", bits:"—", name:"Wavelength",       val:"850 nm",             raw:"03 52", status:"ok"  },
+        { byte: "0x42",      bits:"7:0",name:"Option[0]",       val:"TX Disable, Rate Sel",raw:"1A",   status:"ok"  },
+        { byte: "0x43",      bits:"7:0",name:"Option[1]",       val:"TX Fault, Loss",     raw:"06",    status:"ok"  },
+        { byte: "0x44",      bits:"7:0",name:"BR Max",          val:"14.4 Gbps max",      raw:"91",    status:"ok"  },
+        { byte: "0x45",      bits:"7:0",name:"BR Min",          val:"1.2 Gbps min",       raw:"0C",    status:"ok"  },
+        { byte: "0x46–0x55", bits:"—", name:"Vendor Serial",    val:"FNS203208RV",        raw:"46 4E...",status:"ok"  },
+        { byte: "0x56–0x59", bits:"—", name:"Date Code",        val:"231105",             raw:"32 33 31 31",status:"ok"},
+        { byte: "0x5A",      bits:"7:0",name:"Diag Type",       val:"0x68 = DDM intern.", raw:"68",    status:"ok"  },
+        { byte: "0x5B",      bits:"7:0",name:"Enhanced Opts",   val:"0x00",               raw:"00",    status:"info"},
+        { byte: "0x5C",      bits:"7:0",name:"SFF-8472 Comply", val:"0x0A = Rev 11.4",    raw:"0A",    status:"ok"  },
+        { byte: "0x5F",      bits:"7:0",name:"CC_BASE checksum",val:"0xA2 ✓",             raw:"A2",    status:"ok"  },
+      ]
+    },
+    {
+      addr: "A2h", name: "Diagnostic / DOM Fields", desc: "Real-time monitoring (DDM/DOM)",
+      bytes: "0x60–0x6F", std: "SFF-8472 §9.3",
+      fields: [
+        { byte: "0x60–0x61", bits:"—", name:"Temperature",       val:"42.3 °C",           raw:"2A 4C", status:"ok"  },
+        { byte: "0x62–0x63", bits:"—", name:"Vcc Supply",        val:"3.293 V",           raw:"0C CD", status:"ok"  },
+        { byte: "0x64–0x65", bits:"—", name:"TX Bias Current",   val:"6.420 mA",          raw:"19 14", status:"ok"  },
+        { byte: "0x66–0x67", bits:"—", name:"TX Output Power",   val:"-1.24 dBm",         raw:"07 6A", status:"ok"  },
+        { byte: "0x68–0x69", bits:"—", name:"RX Input Power",    val:"-3.82 dBm",         raw:"04 6F", status:"ok"  },
+        { byte: "0x70–0x79", bits:"—", name:"Alarm Flags",       val:"No alarms",         raw:"00 00", status:"ok"  },
+        { byte: "0x7A–0x7D", bits:"—", name:"Warning Flags",     val:"No warnings",       raw:"00 00", status:"ok"  },
+      ]
+    },
+    {
+      addr: "A2h", name: "Alarm & Warning Thresholds", desc: "High/Low alarm & warning limits",
+      bytes: "0x00–0x27", std: "SFF-8472 §9.3 Table 9-11",
+      fields: [
+        { byte: "0x00–0x01", bits:"—", name:"Temp High Alarm",   val:"85.0 °C",          raw:"55 00", status:"warn"},
+        { byte: "0x02–0x03", bits:"—", name:"Temp Low Alarm",    val:"-10.0 °C",         raw:"F6 00", status:"ok"  },
+        { byte: "0x04–0x05", bits:"—", name:"Temp High Warning", val:"75.0 °C",          raw:"4B 00", status:"ok"  },
+        { byte: "0x06–0x07", bits:"—", name:"Temp Low Warning",  val:"-5.0 °C",          raw:"FB 00", status:"ok"  },
+        { byte: "0x08–0x09", bits:"—", name:"Vcc High Alarm",    val:"3.600 V",          raw:"0E 10", status:"ok"  },
+        { byte: "0x10–0x11", bits:"—", name:"TX Pwr High Alarm", val:"2.0 dBm",          raw:"12 C0", status:"ok"  },
+        { byte: "0x18–0x19", bits:"—", name:"RX Pwr High Alarm", val:"1.0 dBm",          raw:"0F A0", status:"ok"  },
+        { byte: "0x1A–0x1B", bits:"—", name:"RX Pwr Low Alarm",  val:"-14.0 dBm",        raw:"01 0C", status:"warn"},
+      ]
+    },
+  ],
+
+  "SFP28 25G": [
+    {
+      addr: "A0h", name: "Base ID Fields (SFP28)", desc: "Identifier, connector, encoding",
+      bytes: "0x00–0x0B", std: "SFF-8402 + SFF-8472",
+      fields: [
+        { byte: "0x00", bits:"7:0", name:"Identifier",         val:"0x03 = SFP",          raw:"03", status:"ok"  },
+        { byte: "0x02", bits:"7:0", name:"Connector",          val:"0x07 = LC",            raw:"07", status:"ok"  },
+        { byte: "0x03", bits:"1:0", name:"25GBASE-SR bit",     val:"Set (bit 0)",          raw:"01", status:"ok"  },
+        { byte: "0x08", bits:"7:0", name:"Encoding",           val:"0x0B = 256B/257B (NRZ)",raw:"0B",status:"ok"  },
+        { byte: "0x09", bits:"7:0", name:"Bit Rate",           val:"255 × 100 Mbps = 25.5G",raw:"FF",status:"ok" },
+        { byte: "0x0E", bits:"7:0", name:"Rate ID",            val:"0x06 = 25G",           raw:"06", status:"ok"  },
+      ]
+    },
+    {
+      addr: "A0h", name: "25G Extended Compliance", desc: "SFP28-specific extended compliance byte",
+      bytes: "0x24", std: "SFF-8472 Rev 12.3 Table 5-3",
+      fields: [
+        { byte: "0x24", bits:"7:0", name:"Extended Compliance", val:"0x1A = 25GBASE-SR",  raw:"1A", status:"ok" },
+        { byte: "0x24", bits:"7:0", name:"— alt —",             val:"0x1B = 25GBASE-LR",  raw:"1B", status:"info"},
+        { byte: "0x24", bits:"7:0", name:"— alt —",             val:"0x1C = 25GBASE-ER",  raw:"1C", status:"info"},
+        { byte: "0x24", bits:"7:0", name:"— alt —",             val:"0x41 = 25GBASE-CR",  raw:"41", status:"info"},
+      ]
+    },
+    {
+      addr: "A2h", name: "DOM — 25G Channels", desc: "Real-time monitoring (1 channel)",
+      bytes: "0x60–0x6F", std: "SFF-8472 §9",
+      fields: [
+        { byte: "0x60–0x61", bits:"—", name:"Temperature",     val:"38.5 °C",              raw:"26 80", status:"ok" },
+        { byte: "0x62–0x63", bits:"—", name:"Vcc",             val:"3.302 V",              raw:"0C E8", status:"ok" },
+        { byte: "0x64–0x65", bits:"—", name:"TX Bias",         val:"8.100 mA",             raw:"1F 9C", status:"ok" },
+        { byte: "0x66–0x67", bits:"—", name:"TX Power",        val:"0.52 dBm",             raw:"0B 0A", status:"ok" },
+        { byte: "0x68–0x69", bits:"—", name:"RX Power",        val:"-2.11 dBm",            raw:"06 2F", status:"ok" },
+      ]
+    }
+  ],
+
+  "QSFP28 100G": [
+    {
+      addr: "Lower", name: "QSFP28 Lower Memory — Realtime", desc: "Status, Interrupt, Module Monitors",
+      bytes: "0x00–0x7F", std: "SFF-8636 Rev 2.10",
+      fields: [
+        { byte: "0x00",      bits:"7:0", name:"Identifier",     val:"0x11 = QSFP28",        raw:"11",    status:"ok"  },
+        { byte: "0x01",      bits:"7:0", name:"Status",         val:"Flat mem, IntL de-assert",raw:"04", status:"ok"  },
+        { byte: "0x02",      bits:"3:0", name:"Interrupt Flags",val:"No LOS, No TX fault",  raw:"00",    status:"ok"  },
+        { byte: "0x16–0x17", bits:"—",  name:"Module Temp",    val:"45.2 °C",              raw:"2D 33", status:"ok"  },
+        { byte: "0x1A–0x1B", bits:"—",  name:"Module Vcc",     val:"3.295 V",              raw:"0C D0", status:"ok"  },
+        { byte: "0x22–0x23", bits:"—",  name:"RX Power Ch1",   val:"-1.8 dBm",             raw:"06 8A", status:"ok"  },
+        { byte: "0x24–0x25", bits:"—",  name:"RX Power Ch2",   val:"-1.9 dBm",             raw:"06 72", status:"ok"  },
+        { byte: "0x26–0x27", bits:"—",  name:"RX Power Ch3",   val:"-1.7 dBm",             raw:"06 A0", status:"ok"  },
+        { byte: "0x28–0x29", bits:"—",  name:"RX Power Ch4",   val:"-1.8 dBm",             raw:"06 8A", status:"ok"  },
+        { byte: "0x2A–0x2B", bits:"—",  name:"TX Bias Ch1",    val:"35.4 mA",              raw:"8A AA", status:"ok"  },
+        { byte: "0x32–0x33", bits:"—",  name:"TX Power Ch1",   val:"0.4 dBm",              raw:"0A F4", status:"ok"  },
+        { byte: "0x56",      bits:"7:0",name:"CDR Control",     val:"Enabled all ch",        raw:"FF",    status:"ok"  },
+      ]
+    },
+    {
+      addr: "Pg 0", name: "QSFP28 Upper Page 0 — Base ID", desc: "Vendor, options, wavelength",
+      bytes: "0x80–0xFF", std: "SFF-8636 §6.3.6",
+      fields: [
+        { byte: "0x80",      bits:"7:0", name:"Identifier",     val:"0x11 = QSFP28",        raw:"11",       status:"ok" },
+        { byte: "0x81",      bits:"7:0", name:"Ext Identifier", val:"Power Class 3 (2.5W)",  raw:"04",       status:"ok" },
+        { byte: "0x82",      bits:"7:0", name:"Connector",      val:"0x23 = MPO-12",         raw:"23",       status:"ok" },
+        { byte: "0x83–0x8A", bits:"—",  name:"Compliance",     val:"100GBASE-SR4",          raw:"10 00...", status:"ok" },
+        { byte: "0x8B",      bits:"7:0", name:"Encoding",       val:"0x05 = 64B/66B",        raw:"05",       status:"ok" },
+        { byte: "0xA0–0xAF", bits:"—",  name:"Vendor Name",    val:"Innolight",             raw:"49 6E...", status:"ok" },
+        { byte: "0xB0–0xBF", bits:"—",  name:"Vendor Part No.",val:"TR-FC13L-N00",          raw:"54 52...", status:"ok" },
+        { byte: "0xC4–0xD3", bits:"—",  name:"Vendor SN",      val:"INNOB23120012",         raw:"49 4E...", status:"ok" },
+        { byte: "0xD4–0xDB", bits:"—",  name:"Date Code",      val:"231201",                raw:"32 33...", status:"ok" },
+        { byte: "0xDE",      bits:"7:0", name:"CC_BASE",        val:"0xF4 ✓",               raw:"F4",       status:"ok" },
+      ]
+    },
+    {
+      addr: "Pg 3", name: "QSFP28 Upper Page 3 — Thresholds", desc: "Alarm/Warning thresholds (4 channels)",
+      bytes: "0x80–0xFF", std: "SFF-8636 §6.3.7",
+      fields: [
+        { byte: "0x80–0x81", bits:"—", name:"Temp High Alarm",  val:"80.0 °C",              raw:"50 00", status:"warn"},
+        { byte: "0x82–0x83", bits:"—", name:"Temp Low Alarm",   val:"-5.0 °C",              raw:"FB 00", status:"ok"  },
+        { byte: "0x88–0x89", bits:"—", name:"Vcc High Alarm",   val:"3.63 V",               raw:"0E 3C", status:"ok"  },
+        { byte: "0x90–0x91", bits:"—", name:"RX Pwr Hi Alarm",  val:"3.0 dBm",              raw:"13 FC", status:"ok"  },
+        { byte: "0x94–0x95", bits:"—", name:"RX Pwr Lo Alarm",  val:"-12.0 dBm",            raw:"01 64", status:"warn"},
+      ]
+    }
+  ],
+
+  "QSFP-DD 400G": [
+    {
+      addr: "Lower", name: "CMIS Lower Page — Module Global", desc: "Identifier, status, module-level monitors (CMIS 5.x)",
+      bytes: "0x00–0x7F", std: "CMIS Rev 5.2 §8.2",
+      fields: [
+        { byte: "0x00",      bits:"7:0", name:"Identifier",        val:"0x18 = QSFP-DD",          raw:"18",    status:"ok"  },
+        { byte: "0x01",      bits:"7:4", name:"RevCompliance",     val:"0x50 = CMIS 5.0",         raw:"50",    status:"ok"  },
+        { byte: "0x01",      bits:"3:0", name:"MemoryModel",       val:"Paged",                   raw:"08",    status:"ok"  },
+        { byte: "0x02",      bits:"6:1", name:"ModuleState",       val:"0x03 = ModuleReady",      raw:"06",    status:"ok"  },
+        { byte: "0x03",      bits:"7:0", name:"Interrupt Flags",   val:"No active interrupts",    raw:"00",    status:"ok"  },
+        { byte: "0x08",      bits:"7:0", name:"Temp MSB",          val:"47 °C",                   raw:"2F",    status:"ok"  },
+        { byte: "0x09",      bits:"7:0", name:"Temp LSB",          val:".00",                     raw:"00",    status:"ok"  },
+        { byte: "0x10–0x11", bits:"—",  name:"Vcc Supply",        val:"3.300 V",                 raw:"0C E4", status:"ok"  },
+        { byte: "0x26",      bits:"7:0", name:"Active Firmware",   val:"v2.3.1",                  raw:"23",    status:"ok"  },
+        { byte: "0x28",      bits:"7:0", name:"Lane Count",        val:"8 lanes",                 raw:"08",    status:"ok"  },
+      ]
+    },
+    {
+      addr: "Pg 0x00", name: "CMIS Page 0x00 — Module Base ID", desc: "Form factor, media type, vendor info",
+      bytes: "0x80–0xFF", std: "CMIS 5.2 §8.4.1",
+      fields: [
+        { byte: "0x80",      bits:"7:0", name:"Identifier",        val:"0x18 = QSFP-DD",          raw:"18",    status:"ok"  },
+        { byte: "0x81",      bits:"7:4", name:"Ext Identifier",    val:"Power Class 7 (≤14W)",    raw:"70",    status:"ok"  },
+        { byte: "0x82",      bits:"7:0", name:"Connector",         val:"0x23 = LC (coherent)",    raw:"23",    status:"ok"  },
+        { byte: "0x83",      bits:"7:0", name:"Media Type",        val:"0x02 = Fiber optic SMF",  raw:"02",    status:"ok"  },
+        { byte: "0x84",      bits:"7:0", name:"Application[0]",    val:"400GBASE-DR4 (IEEE)",     raw:"40",    status:"ok"  },
+        { byte: "0x85",      bits:"7:0", name:"Application[1]",    val:"400GBASE-LR4",            raw:"42",    status:"ok"  },
+        { byte: "0xA0–0xAF", bits:"—",  name:"Vendor Name",       val:"Lumentum",                raw:"4C 75..",status:"ok"  },
+        { byte: "0xB0–0xBF", bits:"—",  name:"Vendor Part No.",   val:"QSFP-DD-400G-DR4",        raw:"51 53..",status:"ok"  },
+        { byte: "0xC4–0xD3", bits:"—",  name:"Vendor SN",         val:"LMT2310A0012",            raw:"4C 4D..",status:"ok"  },
+        { byte: "0xD4–0xDB", bits:"—",  name:"Date Code",         val:"231201",                  raw:"32 33..",status:"ok"  },
+      ]
+    },
+    {
+      addr: "Pg 0x11", name: "CMIS Page 0x11 — Lane Monitors", desc: "Per-lane TX/RX power, bias, SNR",
+      bytes: "0x80–0xFF", std: "CMIS 5.2 §8.9",
+      fields: [
+        { byte: "0x80–0x81", bits:"—", name:"TX Pwr Lane 1",    val:"0.52 dBm",                  raw:"0B 0A", status:"ok" },
+        { byte: "0x82–0x83", bits:"—", name:"TX Pwr Lane 2",    val:"0.48 dBm",                  raw:"0A FC", status:"ok" },
+        { byte: "0x84–0x85", bits:"—", name:"TX Pwr Lane 3",    val:"0.51 dBm",                  raw:"0B 07", status:"ok" },
+        { byte: "0x86–0x87", bits:"—", name:"TX Pwr Lane 4",    val:"0.49 dBm",                  raw:"0B 00", status:"ok" },
+        { byte: "0x88–0x8F", bits:"—", name:"TX Pwr L5–L8",    val:"0.50 dBm avg",              raw:"...",   status:"ok" },
+        { byte: "0x90–0x91", bits:"—", name:"RX Pwr Lane 1",   val:"-1.80 dBm",                 raw:"06 8A", status:"ok" },
+        { byte: "0x92–0x93", bits:"—", name:"RX Pwr Lane 2",   val:"-1.75 dBm",                 raw:"06 96", status:"ok" },
+        { byte: "0x98–0x9F", bits:"—", name:"RX Pwr L3–L8",   val:"avg -1.8 dBm",              raw:"...",   status:"ok" },
+        { byte: "0xA0–0xAF", bits:"—", name:"TX Bias L1–L8",   val:"35.4 mA each",              raw:"8A AA", status:"ok" },
+        { byte: "0xB0–0xBF", bits:"—", name:"SNR Lane 1–8",    val:"32.1 dB (PAM4)",            raw:"...",   status:"ok" },
+      ]
+    },
+    {
+      addr: "Pg 0x12", name: "CMIS Page 0x12 — Lane Thresholds", desc: "Per-lane alarm/warning thresholds",
+      bytes: "0x80–0xFF", std: "CMIS 5.2 §8.10",
+      fields: [
+        { byte: "0x80–0x81", bits:"—", name:"TX Pwr Hi Alarm",  val:"3.0 dBm",                   raw:"13 FC", status:"ok"  },
+        { byte: "0x82–0x83", bits:"—", name:"TX Pwr Lo Alarm",  val:"-6.0 dBm",                  raw:"02 E5", status:"warn"},
+        { byte: "0x90–0x91", bits:"—", name:"RX Pwr Hi Alarm",  val:"3.0 dBm",                   raw:"13 FC", status:"ok"  },
+        { byte: "0x92–0x93", bits:"—", name:"RX Pwr Lo Alarm",  val:"-9.0 dBm",                  raw:"01 9D", status:"warn"},
+        { byte: "0xA0–0xA1", bits:"—", name:"TX Bias Hi Alarm", val:"70.0 mA",                   raw:"D8 F0", status:"ok"  },
+        { byte: "0xB0–0xB1", bits:"—", name:"SNR Low Warn L1",  val:"28.0 dB",                   raw:"70 00", status:"ok"  },
+      ]
+    },
+    {
+      addr: "Pg 0x2F", name: "CMIS Page 0x2F — VDM (Diagnostics)", desc: "Vendor Diagnostic Monitoring — extended metrics",
+      bytes: "0x80–0xFF", std: "CMIS 5.2 §8.18 (VDM)",
+      fields: [
+        { byte: "0x80–0x81", bits:"—", name:"PAM4 Level Error",  val:"< 1e-6 BER",                raw:"00 01", status:"ok" },
+        { byte: "0x82–0x83", bits:"—", name:"Pre-FEC BER L1",    val:"2.4e-4",                    raw:"00 F0", status:"ok" },
+        { byte: "0x84–0x85", bits:"—", name:"Post-FEC BER L1",   val:"< 1e-15",                  raw:"00 00", status:"ok" },
+        { byte: "0x88–0x89", bits:"—", name:"Media Latency",     val:"0.80 μs",                  raw:"00 32", status:"ok" },
+        { byte: "0x90–0x91", bits:"—", name:"CD (Chromatic Disp)",val:"0 ps/nm",                  raw:"00 00", status:"ok" },
+        { byte: "0x92–0x93", bits:"—", name:"PDL",               val:"0.2 dB",                   raw:"00 02", status:"ok" },
+        { byte: "0x94–0x95", bits:"—", name:"OSNR",              val:"40.2 dB",                  raw:"FA A0", status:"ok" },
+        { byte: "0x96–0x97", bits:"—", name:"eSNR",              val:"32.4 dB",                  raw:"81 00", status:"ok" },
+      ]
+    }
+  ]
+};
+
+// ─── VARIANT DISPLAY CONFIG ────────────────────────────────────────────
+const VARIANT_CONF = {
+  "SFP/SFP+":    { badge:"vb-sfp",    std:"SFF-8472",       desc:"256+256 bytes • A0h + A2h" },
+  "SFP+ 10G":    { badge:"vb-sfp",    std:"SFF-8431",       desc:"256+256 bytes • A0h + A2h" },
+  "SFP28 25G":   { badge:"vb-sfp28",  std:"SFF-8402+8472",  desc:"256+256 bytes • A0h + A2h" },
+  "QSFP+ 40G":   { badge:"vb-qsfp",   std:"SFF-8436",       desc:"256 bytes paged • Lower + Upper" },
+  "QSFP28 100G": { badge:"vb-qsfp",   std:"SFF-8636",       desc:"256 bytes paged • Pages 0,1,2,3" },
+  "QSFP-DD 400G":{ badge:"vb-qsfpdd", std:"CMIS 5.x",       desc:"Pages 0x00–0x2F • 8-lane" },
+};
+
+let currentVariant = "SFP/SFP+";
+let expandedCards = new Set();
+
+function setVariant(v) {
+  currentVariant = v;
+  document.querySelectorAll('.pill:not(.upload-btn)').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  renderTables();
+  expandedCards.clear();
+}
+
+function renderTables() {
+  const conf = VARIANT_CONF[currentVariant] || VARIANT_CONF["SFP/SFP+"];
+  const tables = EEPROM_TABLES[currentVariant] || EEPROM_TABLES["SFP/SFP+"];
+
+  // Update badge
+  const titleEl = document.getElementById('variantTitle');
+  const subEl = document.getElementById('centerSub');
+  titleEl.textContent = `${currentVariant} — ${conf.std}`;
+  subEl.textContent = conf.desc;
+
+  const badgeEl = document.querySelector('.variant-badge');
+  badgeEl.className = 'variant-badge ' + conf.badge;
+  badgeEl.textContent = conf.std;
+
+  const container = document.getElementById('tableCards');
+  container.innerHTML = '';
+
+  tables.forEach((tbl, idx) => {
+    const card = document.createElement('div');
+    card.className = 'table-card' + (expandedCards.has(idx) ? ' expanded' : '');
+    card.innerHTML = `
+      <div class="card-header" onclick="toggleCard(${idx})">
+        <span class="card-addr">${tbl.addr}</span>
+        <div>
+          <div class="card-name">${tbl.name}</div>
+          <div class="card-desc">${tbl.desc}</div>
+        </div>
+        <span class="card-bytes">${tbl.bytes}</span>
+        <span style="font-size:9px;font-family:var(--mono);color:var(--muted);margin-left:8px">${tbl.std}</span>
+        <span class="card-toggle">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </span>
+      </div>
+      <table class="field-table">
+        <thead>
+          <tr>
+            <th>Byte Offset</th>
+            <th>Bits</th>
+            <th>Field Name</th>
+            <th>Decoded Value</th>
+            <th>Raw Hex</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tbl.fields.map(f => `
+          <tr onclick="selectField('${f.name}','${f.val}','${f.raw}')">
+            <td class="td-byte">${f.byte}</td>
+            <td class="td-byte">${f.bits}</td>
+            <td class="td-field">${f.name}</td>
+            <td class="td-val">${f.val}</td>
+            <td class="td-raw">${f.raw}</td>
+            <td><span class="td-status st-${f.status}">${f.status.toUpperCase()}</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+    container.appendChild(card);
+  });
+}
+
+function toggleCard(idx) {
+  if (expandedCards.has(idx)) expandedCards.delete(idx);
+  else expandedCards.add(idx);
+  renderTables();
+}
+
+function navSelect(el, key) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function selectField(name, val, raw) {
+  // Could update right panel with field detail
+}
+
+function handleFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const bytes = new Uint8Array(e.target.result);
+    parseEEPROM(bytes, file.name);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function handleDrop(event) {
+  event.preventDefault();
+  event.currentTarget.style.borderColor = 'var(--border)';
+  const file = event.dataTransfer.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const bytes = new Uint8Array(e.target.result);
+    parseEEPROM(bytes, file.name);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseEEPROM(bytes, filename) {
+  // Detect variant from byte 0x00
+  const id = bytes[0x00];
+  let detected = "SFP/SFP+";
+  if (id === 0x0D || id === 0x11) detected = "QSFP28 100G";
+  if (id === 0x18) detected = "QSFP-DD 400G";
+
+  currentVariant = detected;
+
+  // Update vendor from bytes 0x14-0x23 (SFP) or 0xA0-0xAF (QSFP)
+  const vendorStart = (id === 0x03) ? 0x14 : 0xA0;
+  let vendor = '';
+  for (let i = vendorStart; i < vendorStart + 16; i++) {
+    if (bytes[i] >= 32 && bytes[i] < 127) vendor += String.fromCharCode(bytes[i]);
+  }
+  document.getElementById('rpVendor').textContent = vendor.trim() || '(blank)';
+
+  // Temp from 0x60 (SFP) or 0x16 (QSFP)
+  const tempByte = (id === 0x03) ? bytes[0x60] : bytes[0x16];
+  if (tempByte !== undefined) {
+    const signedTemp = tempByte > 127 ? tempByte - 256 : tempByte;
+    document.querySelector('.stat-grid .stat-box:nth-child(1) .stat-num').innerHTML = signedTemp + '<span class="stat-unit">°C</span>';
+  }
+
+  // Serial number
+  const snStart = (id === 0x03) ? 0x44 : 0xC4;
+  let sn = '';
+  for (let i = snStart; i < snStart + 16; i++) {
+    if (bytes[i] >= 32 && bytes[i] < 127) sn += String.fromCharCode(bytes[i]);
+  }
+  document.getElementById('rpSN').textContent = sn.trim() || '—';
+
+  // Update hex dump
+  let hexStr = '';
+  const limit = Math.min(bytes.length, 32);
+  for (let i = 0; i < limit; i++) {
+    if (i % 8 === 0) hexStr += (i === 0 ? '' : '\n') + ('00' + i.toString(16).toUpperCase()).slice(-2) + ': ';
+    hexStr += ('00' + bytes[i].toString(16).toUpperCase()).slice(-2) + ' ';
+  }
+  document.getElementById('hexDump').textContent = hexStr;
+
+  // Render tables for detected variant
+  renderTables();
+  // Expand first table
+  expandedCards.add(0);
+  renderTables();
+
+  document.getElementById('rpPN').textContent = filename;
+}
+
+// Global search
+document.getElementById('globalSearch').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('.field-table tr').forEach(row => {
+    row.style.display = !q || row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+// ─── INIT ─────────────────────────────────────────────────────────────
+window.onload = () => {
+  expandedCards.add(0);
+  renderTables();
+};
+</script>
+</body>
+</html>
